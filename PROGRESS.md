@@ -190,3 +190,12 @@ git diff --check
 - 一次性 `/tmp/ai_judge_claude_smoke.py`（不提交）實際呼叫 Service／API：預期及實際成功 UNSAFE/3.5；拒答、截斷、錯誤 JSON、identity、timeout、HTTP、回應上限七類失敗；mock 未啟用拒絕／啟用 SAFE/10；設定 201／200／401／404／422、檔案 0600、回應不含 key 均通過。HTTP transport 為合成替身，未付費呼叫。
 - `.venv/bin/pytest -q tests/unit/test_phase3_inputs.py tests/unit/test_phase3_gpt.py`：57 passed，既有 Starlette 警告 1 項。無 DB 變更，本模組不啟動 PostgreSQL；未驗證真實 Claude 模型品質。最初系統 `python` 不存在，改用既有 `.venv/bin/python` 後語法與操作通過。
 - 獨立提交訊息 `feat(phase3): implement Claude judge and private configuration`；實際 Hash 於下一模組紀錄補入，Push 成功後才開始 B3A-4。
+
+### B3A-4：Gemini
+
+- B3A-3 Commit `261e68c` 已成功 Push 後才開始本模組。新增 gemini.py、gemini_config.py、gemini_routes.py，main.py 接入同一 HTTP client；新增授權 POST／GET `/api/v1/judges/config/gemini`，無 DB schema 變更。
+- 正式 generateContent Adapter、JSON schema、五欄與 identity 驗證、固定端點、API key 僅 header、模型 ID 限制、timeout／body 上限／單次請求、錯誤不當 SAFE。原始契約不變，Gemini 不增設非需求 mock；B3A-5 才控制分歧呼叫。
+- Code Review 核對供應商格式、資源釋放、例外／邊界、設定檔原子操作與 0600；一次性 smoke 發現 Text 註記使 Field pattern 未如預期限制模型名稱，補上明確 fullmatch validator，修正後無效路徑 422。
+- `.venv/bin/python -m compileall -q ai_judge/phase3 ai_judge/main.py`、Ruff check／format --check 通過。未配置獨立型別工具，沿用註記審查與嚴格 Pydantic 契約檢查。
+- `/tmp/ai_judge_gemini_smoke.py`（不提交）：成功 UNSAFE/3.5；prompt 阻擋、SAFETY、截斷、JSON、identity、分數超限、thought、tool、timeout、HTTP、body 上限 11 類失敗均符合預期，disabled 不呼叫、API 201／200／401／404／422、密鑰與 0600 均通過。既有 B3A-1／2 測試 57 passed，保留既有 1 項 Starlette 警告。
+- 未新增測試檔、未付費呼叫、未操作開發 DB。沒有 DB 變更，本模組未跑 PostgreSQL；實際模型品質／模型參數支援仍需後續部署驗證。提交 `feat(phase3): implement Gemini judge and private configuration`，Hash 於後續紀錄補入；Push 成功後才開始 B3A-5。

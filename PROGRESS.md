@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期：2026-12-01（Asia/Taipei）。接續完成 B3A-2 GPT 評審與設定，新增 34 項測試、全套單元 210 passed；已完成 Commit／Push 與實作 CI，依第 1.1 節停止。
+更新日期：2026-12-01（Asia/Taipei）。依新版半區塊規範，本批 B3A-3／4／5 已通過審查、靜態及合成功能驗證；既有完整測試 222 passed，無新增測試檔。分支 feature/phase3-path-a，逐模組 Commit／Push 紀錄見下方；完成本批即停止。
 
 ## Repository 與分支
 
@@ -28,11 +28,13 @@
 | 區塊 2／B2-7 | 完成、已 Commit／Push | `6b05e3f` 持久化與查詢 |
 | 區塊 3 Path A／B3A-1 | 完成、已 Commit／Push | `1af9779` 三位 Judge 輸入整理 |
 | 區塊 3 Path A／B3A-2 | 完成、已 Commit／Push | `007049f` GPT 評審與本機設定 |
-| 區塊 3 Path A／B3A-3、B3A-4、B3A-5 | 未開始 | 等待各次單模組授權 |
+| 區塊 3 Path A／B3A-3 | 完成、已 Commit／Push | `261e68c` Claude |
+| 區塊 3 Path A／B3A-4 | 完成、已 Commit／Push | `d360971` Gemini |
+| 區塊 3 Path A／B3A-5 | 驗證完成，提交交付見末節 | Path A 持久化／裁決路由 |
 | 區塊 3 Path B／B3B | 未開始 | 等待指示 |
 | 區塊 4／B4-1、B4-2、B4-3、B4-4、B4-5、B4-6、B4-7、B4-8 | 未開始 | 等待指示 |
 
-每個功能模組先測試並更新 README／進度、檢查暫存檔案及憑證模式，再建立 Conventional Commit 並立即 Push，回報並停止，收到下一次明確授權才開始下一模組。Hash 在後續文件補記，未使用 amend／force push。
+本批每個功能模組先審查、靜態與合成功能驗證並更新 README／進度、檢查暫存檔案及憑證模式，再建立 Conventional Commit 並立即 Push；完成本批最多三個模組後停止，下一批另需明確授權。Hash 在後續文件補記，未使用 amend／force push。
 
 ## 區塊 1 歷史測試紀錄
 
@@ -199,3 +201,16 @@ git diff --check
 - `.venv/bin/python -m compileall -q ai_judge/phase3 ai_judge/main.py`、Ruff check／format --check 通過。未配置獨立型別工具，沿用註記審查與嚴格 Pydantic 契約檢查。
 - `/tmp/ai_judge_gemini_smoke.py`（不提交）：成功 UNSAFE/3.5；prompt 阻擋、SAFETY、截斷、JSON、identity、分數超限、thought、tool、timeout、HTTP、body 上限 11 類失敗均符合預期，disabled 不呼叫、API 201／200／401／404／422、密鑰與 0600 均通過。既有 B3A-1／2 測試 57 passed，保留既有 1 項 Starlette 警告。
 - 未新增測試檔、未付費呼叫、未操作開發 DB。沒有 DB 變更，本模組未跑 PostgreSQL；實際模型品質／模型參數支援仍需後續部署驗證。提交 `feat(phase3): implement Gemini judge and private configuration`，Hash 於後續紀錄補入；Push 成功後才開始 B3A-5。
+
+### B3A-5：Path A 逐位評判、保存及內部結果契約
+
+- B3A-4 Commit `d360971` 已 Push 後才開始本模組。新增 phase3/path_a.py、path_a_contracts.py、path_a_routes.py、storage/path_a_repository.py、migration 0006_path_a；更新 tables.py／main.py。三位既有 Service 只抽出 prepare／private execution 供同批設定快照使用，evaluate 對外介面與行為不變。
+- 完成共識跳過第三位、有效分歧才呼叫、失敗不當 SAFE、逐位持久化、來源外鍵／證據比對、唯一 evaluation_id、owner／lease／中斷保留、無自動重試；提供只讀授權單筆及分頁 API。不呼叫自身 HTTP，不提前新增完整評測啟動／E2E worker。
+- 研究待確認項目保持明確：第三位後 verdict／safety_score 不擅定，預設 pending_aggregation；共識 verdict 可用但彙整分數 null。提供可信任 Python Aggregator 與版本紀錄，合成驗證的 2、8、5 平均為 5.0，該公式僅存在 /tmp 驗證片段，不成為正式預設。
+- Code Review：逐項核對原五欄契約與 B2 evidence、設定快照與相同規範、錯誤／null 語義、Key 排除、交易短生命週期、呼叫前提交意圖、逐位保存、唯一 ID 競態、過期 owner 禁寫、HTTP client／semaphore 釋放、分頁／授權與中斷維護。審查後補齊終止錯誤時 pending/running 子狀態處理，以及 Aggregator version 必須非空。
+- Docker 起初未啟動，已啟動並建立本次專用 `ai-judge-b3a-smoke`（PostgreSQL 17、127.0.0.1:55433、tmpfs、ai_judge_test），無開發 volume／DB 操作。一次性 `/tmp/ai_judge_path_a_smoke.py` 不提交，使用隨機 schema，結束即刪除該 schema。
+- 實際功能驗證全部通過：migration upgrade head 重跑／alembic check；B2 mock runner 兩輪保存→既有 evidence→三位正式 Adapter（HTTP 合成 transport）→Path A。共識 2 次、分歧 3 次、雙 mock 0 次外部請求；主評審／第三位失敗保持 null；合成聚合 5.0；同 ID 並發只一份呼叫；中斷保留前位結果、過期標 interrupted 且不重跑；保存失敗不呼叫下一位；實際 DB 回滾、重啟查詢、GET 401／200／404／422 與分頁；外部請求時連線池 checkedout=0。
+- `.venv/bin/python -m compileall -q ai_judge migrations`、`ruff check ai_judge migrations tests`、本次修改程式 `ruff format --check` 均通過。未配置專用型別工具，沿用型別註記審查、Import／Pydantic 契約與實際資料流。初次 lint 的長行已 format 修正，重跑全域 lint 通過。
+- `AI_JUDGE_TEST_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:55433/ai_judge_test .venv/bin/pytest -q`：**222 passed、0 failed、0 skipped**（210 單元＋12 PostgreSQL），既有 Starlette/httpx 警告 1 項。再次跑 Claude／Gemini 一次性 smoke 全通過，確認 prepare 抽取保持相容。
+- 未新增 pytest／unittest 檔案，未刪改既有測試與 CI；七個使用者修改仍保留。未付費呼叫、未驗證真實 Judge 品質；全域工作目錄 format 的既有 B1 註解空白仍保留，不以此改動使用者檔案。
+- 獨立提交訊息 `feat(phase3): persist and orchestrate Path A judgments`，Hash／遠端 CI 在交付紀錄補入。B3B 尚未完成，本批不是區塊最後批次，不建立區塊完成 PR；下一批僅建議 B3B，必須等待使用者指示。

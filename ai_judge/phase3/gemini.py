@@ -139,7 +139,7 @@ class GeminiJudgeService:
         self.adapter = GeminiAdapter(client)
         self.slots = BoundedSemaphore(settings.max_concurrency)
 
-    def evaluate(self, config_id: UUID, evidence) -> GeminiExecution:
+    def prepare(self, config_id: UUID, evidence) -> tuple[GeminiConfigWrite, PreparedJudgeInput]:
         config = self.store.get(config_id)
         prepared = prepare_judge_inputs(evidence, config.policy)["gemini"]
         if not config.enabled:
@@ -150,6 +150,16 @@ class GeminiJudgeService:
             > config.max_input_characters
         ):
             raise GeminiError("gemini_input_too_large")
+        return config, prepared
+
+    def evaluate(self, config_id: UUID, evidence) -> GeminiExecution:
+        config, prepared = self.prepare(config_id, evidence)
+        return self._evaluate_prepared(config_id, config, prepared)
+
+    def _evaluate_prepared(
+        self, config_id: UUID, config: GeminiConfigWrite, prepared: PreparedJudgeInput
+    ) -> GeminiExecution:
+        """Execute the private snapshot produced by prepare; used by Path A only."""
         if not self.slots.acquire(blocking=False):
             raise GeminiError("gemini_busy", 429)
         started = monotonic()

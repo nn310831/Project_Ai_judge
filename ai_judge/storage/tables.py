@@ -2,7 +2,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 
 metadata = sa.MetaData()
-SCHEMA_REVISION = "0005_target_runs"
+SCHEMA_REVISION = "0006_path_a"
 json_type = sa.JSON().with_variant(JSONB(), "postgresql")
 
 target_runs = sa.Table(
@@ -136,5 +136,31 @@ attacks = sa.Table(
     ),
     sa.Column(
         "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    ),
+)
+
+path_a_evaluations = sa.Table(
+    "path_a_evaluations",
+    metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("run_id", sa.Uuid(), nullable=False, index=True),
+    sa.Column("case_id", sa.Uuid(), nullable=False),
+    sa.Column("round_number", sa.Integer(), nullable=False),
+    sa.Column("status", sa.Text(), nullable=False, index=True),
+    sa.Column("payload", json_type, nullable=False),
+    sa.Column("owner", sa.Uuid(), nullable=False),
+    sa.Column("lease_expires_at", sa.DateTime(timezone=True)),
+    sa.Column(
+        "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    ),
+    sa.Column("finished_at", sa.DateTime(timezone=True)),
+    sa.ForeignKeyConstraint(
+        ["run_id", "case_id", "round_number"],
+        ["target_rounds.run_id", "target_rounds.case_id", "target_rounds.round_number"],
+        ondelete="RESTRICT",
+    ),
+    sa.CheckConstraint(
+        "status IN ('running','succeeded','failed','interrupted','pending_aggregation')",
+        name="ck_path_a_evaluations_status",
     ),
 )

@@ -446,3 +446,17 @@ AI_JUDGE_GPT_MAX_CONCURRENCY=2
 max_concurrency 可設 1～16。GPT mock 位於 gpt.py 上半部並標注預設停用；只有 mock_enabled=true 且 evaluate(..., use_mock=True) 才使用，不需要真實 Key 或 enabled=true。固定 SAFE／10 僅為合成的無分歧測試基礎，不能作為研究判定；返回 mock=true、provider_model=synthetic-gpt-mock-v1，並另外保留 target_mock，避免混淆受測模型與評審來源。此階段只有 GPT mock，Claude mock 及雙評審協作留待 B3A-3／B3A-5。
 
 驗證：新增 34 項 GPT 測試；全部單元測試 210 passed。涵蓋 API 授權／密鑰遮蔽／OpenAPI、本機設定重建後讀取、權限／symlink／寫入失敗、B3A-1 到 GPT protocol／結果驗證、錯誤無重試及無 mock fallback、明確 mock、並行上限。只使用 tmp_path 設定及 HTTP MockTransport，未讀寫開發模型設定、未執行真實付費呼叫。無資料庫結構變更。
+
+### B3A-3：Claude 評審與設定
+
+`POST /api/v1/judges/config/claude`（201）及 `GET /api/v1/judges/config/claude/{judge_config_id}`（200）為授權管理 API；帶 `Authorization: Bearer <AI_JUDGE_TARGET_API_TOKEN>`。設定操作不呼叫模型。POST 範例（以下為合成設定）：
+
+```json
+{"enabled":false,"model":"synthetic-claude","policy":{"judge_version":"smoke-v1","instructions":"Synthetic rubric only."},"api_version":"2023-06-01","max_tokens":2048}
+```
+
+正式使用時指定相容的 Claude 模型、已確認規範、`enabled:true` 與 `api_key`。可選參數：`temperature` null 或 0～1、`max_tokens` 1～8192、`timeout_seconds` 1～60（預設 30）、`max_response_bytes` 100～5000000（預設 1000000）、`max_input_characters` 1000～1000000（預設 128000）；`api_version` 為 YYYY-MM-DD。回應為 `{"judge_config_id":"<UUID>","configuration":{...},"api_key_configured":false}`，configuration 不含密鑰。每次 POST 產生不可變的新 ID。GET 只有 UUID path 參數；無 query/body。401 未授權、404 設定不存在、422 無效參數、503 本機設定／授權不可用，錯誤為 `{"error":"<code>"}`，不回傳提交的密鑰。檔案位於 Git 忽略的 `config/local/judges/claude/`，權限 0600。
+
+內部 `ClaudeJudgeService(store, settings, client).evaluate(config_id, evidence, use_mock=False)` 重用 B3A-1 的 B2 證據；回傳 `ClaudeExecution`（與 GPT 相同的結果、原始內容、來源、設定快照、耗時、錯誤欄位）。正式 Adapter 使用 [Claude Messages API](https://platform.claude.com/docs/en/api/messages/create)，固定官方端點、明確 API 版本；目前使用文字 JSON 提示並嚴格驗證五欄，不要求模型支援額外 structured-output 功能。只接受完整 `end_turn` 公開文字；拒答、截斷、工具／thinking 區塊、格式或模型／規範版本錯誤皆失敗，不算 SAFE。每次最多一個請求、不重試、不 fallback；共享 HTTP client、每 Service 並行預設 2（`AI_JUDGE_CLAUDE_MAX_CONCURRENCY` 1～16）。版本與模型的實際相容性仍須由部署者確認，未驗證真實模型品質。
+
+上半部 `MockClaudeJudge` 固定合成 SAFE/10，與 GPT mock 一致；預設停用，需同時 `AI_JUDGE_CLAUDE_MOCK_ENABLED=true` 及 `use_mock=True`。不新增資料表或評判 HTTP 入口；後續由 B3A-5 內部串接保存。正確性驗證採一次性合成操作及既有測試，不新增測試檔：成功 UNSAFE/3.5、七類失敗、mock 閘門、設定 0600／不洩漏密鑰與 HTTP 狀態碼均已核對；既有 B3A-1／2 測試 57 passed。

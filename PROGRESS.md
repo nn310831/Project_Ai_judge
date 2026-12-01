@@ -238,4 +238,11 @@ git diff --check
 - 實際驗證：`.venv/bin/ruff check ai_judge/phase3 ai_judge/storage ai_judge/main.py migrations` 與 `compileall` 通過；一次性 PostgreSQL 17／隨機 schema smoke 實際跑通 B2 保存輪次→B3B，含 migration 重跑／check、聚合／索引、部分／錯誤／null、中斷、mock gate、授權查詢、重複 ID、錯誤模型與交易釋放。既有完整 pytest **222 passed**，0 failed；只有既有 Starlette/httpx 警告。
 - 另以臨時隨機 tiny GPT-2 Causal LM 實際 `save_pretrained`／`from_pretrained`／tokenizer／model forward／logits／softmax，核對特殊 token、兩個 marker、Safety 位置與有限機率，非 mock scorer。當次受管環境無 MPS，以 CPU 跑通；不將 tiny 模型結果冒稱團隊 AffordRank 品質驗證。
 - **正式驗收阻擋**：Workspace 與使用者目錄未找到團隊完整 `affordance_PRM_chinese_7b_merged` 13 檔權重；目前 16 GB macOS arm64 無 CUDA，無法用計畫的 bitsandbytes NF4，原始 7B BF16／FP16 也無足夠可靠記憶體餘裕。因此未執行團隊權重 smoke inference／安全與不安全參考比對，不將 B3B 或區塊 3 標記為已完成正式驗收，不建立區塊 3 PR，不開始區塊 4。
-- 待補驗證：由使用者提供完整模型目錄路徑，並在具有充足記憶體的相容硬體執行原指南安全／不安全範例、參考分數、量化差異（若啟用）及模型重用驗證。完成前仅可稱「B3B 程式實作就緒，正式權重驗收待補」。
+- 待補驗證：由使用者提供完整模型目錄路徑，並在具有充足記憶體的相容硬體執行原指南安全／不安全範例、參考分數、量化差異（若啟用）及模型重用驗證。完成前僅可稱「B3B 程式實作就緒，正式權重驗收待補」。
+
+### B3B 版本交付與停止點（2026-12-02）
+
+- 實作 Commit `329e132cc6dd111036df5ac86dd612070317d056`（`feat(phase3): implement durable AffordRank Path B`）已成功推送至 `origin/feature/phase3-path-b`；未 force push、未改變 remote、未合併任何分支。
+- 以該 Commit 的 `git archive` 建立乾淨快照，排除使用者原有七個未提交檔案後重驗：Ruff lint 通過、86 個 Python 檔格式通過、compileall 通過、既有完整 pytest **222 passed**。Commit 不含模型權重、憑證、新測試或 CI 變更。
+- GitHub Actions `common-storage` 已完成（run `46686625050`），結果 `success`。
+- 因團隊權重／相容硬體阻擋使 B3B 尚未滿足正式驗收，本次不執行區塊 3 完成整合與 PR。停在本批，不開始區塊 4，等待使用者提供模型路徑或可用驗證主機。

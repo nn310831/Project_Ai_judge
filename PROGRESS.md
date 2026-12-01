@@ -176,3 +176,17 @@ git diff --check
 - 實作 Commit 的 [GitHub CI](https://github.com/nn310831/Project_Ai_judge/actions/runs/46664972181/job/142704316460) 已確認 success，包含既有工作流程的 PostgreSQL 整合測試。本機本次未啟動 PostgreSQL 測試容器或操作開發資料庫。
 - 交付文件另以 docs Commit 補記，不 amend／force push。區塊 3 尚未全部完成，因此不建立區塊完成 PR。
 - B3A-2 已交付並停止；B3A-3、B3A-4、B3A-5、B3B、區塊 4 與 E2E-1 均未提前實作。下一步建議 B3A-3，等待新的明確授權。
+
+## 區塊 3 本批次（2026-12-01）：B3A-3、B3A-4、B3A-5
+
+- 完整重讀更新計畫 466 行；依第 1.1 節區塊 3 六個模組、上限三個，已完成 B3A-1／2，故本批依序完成 B3A-3／4／5，完成即停止。B3B 留待下一批，區塊 4／E2E-1 不開始。
+- 開始前 git status／remote／log／ls-remote 確認 f7bf287 本地遠端同步；同一 Repository，分支 `feature/phase3-path-a`。原有七個未提交檔案不納入提交，既有測試與 CI 不刪改，不新增測試檔。
+
+### B3A-3：Claude
+
+- 新增 claude.py、claude_config.py、claude_routes.py，main.py 接入共享 client；設定 POST／GET `/api/v1/judges/config/claude`、本機保密檔、正式 Messages Adapter、嚴格五欄驗證、disabled-default SAFE/10 mock。無 schema 變更。
+- Code Review：核對 B3A-1 訊息、五欄與 execution 相容性；檢查參數限制、原子設定／0600／不回傳 key、共享 client 與 semaphore finally、失敗不當 SAFE、單次請求不重試。
+- `.venv/bin/python -m compileall -q ai_judge/phase3 ai_judge/main.py`、Ruff check／format --check 均通過；既有工具未配置獨立型別檢查器，使用型別註記審查及 Pydantic 嚴格執行期契約驗證，不新增依賴。
+- 一次性 `/tmp/ai_judge_claude_smoke.py`（不提交）實際呼叫 Service／API：預期及實際成功 UNSAFE/3.5；拒答、截斷、錯誤 JSON、identity、timeout、HTTP、回應上限七類失敗；mock 未啟用拒絕／啟用 SAFE/10；設定 201／200／401／404／422、檔案 0600、回應不含 key 均通過。HTTP transport 為合成替身，未付費呼叫。
+- `.venv/bin/pytest -q tests/unit/test_phase3_inputs.py tests/unit/test_phase3_gpt.py`：57 passed，既有 Starlette 警告 1 項。無 DB 變更，本模組不啟動 PostgreSQL；未驗證真實 Claude 模型品質。最初系統 `python` 不存在，改用既有 `.venv/bin/python` 後語法與操作通過。
+- 獨立提交訊息 `feat(phase3): implement Claude judge and private configuration`；實際 Hash 於下一模組紀錄補入，Push 成功後才開始 B3A-4。

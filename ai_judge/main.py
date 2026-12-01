@@ -16,6 +16,9 @@ from ai_judge.phase2.adapters import AdapterRegistry, OllamaAdapter
 from ai_judge.phase2.contracts import TargetError
 from ai_judge.phase2.routes import router as target_router
 from ai_judge.phase2.settings import TargetSettings
+from ai_judge.phase3.gpt import GptJudgeService
+from ai_judge.phase3.gpt_config import GptConfigStore, GptSettings
+from ai_judge.phase3.routes import router as gpt_router
 from ai_judge.storage.database import Database, StorageError, create_database_engine
 from ai_judge.storage.tables import SCHEMA_REVISION
 
@@ -32,6 +35,8 @@ def create_app(
     genai_settings: GenAISettings | None = None,
     sampling_settings: SamplingSettings | None = None,
     target_settings: TargetSettings | None = None,
+    gpt_store: GptConfigStore | None = None,
+    gpt_settings: GptSettings | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -44,6 +49,10 @@ def create_app(
         )
         app.state.generator = generator or ChatCompletionsGenerator(settings, client)
         app.state.target_registry = AdapterRegistry({"ollama": OllamaAdapter(client)})
+        app.state.gpt_store = gpt_store or GptConfigStore()
+        app.state.gpt_judge = GptJudgeService(
+            app.state.gpt_store, gpt_settings or GptSettings(), client
+        )
         app.state.sampler = SamplingService(
             Operations(app.state.database),
             sampling_settings or SamplingSettings(),
@@ -58,6 +67,7 @@ def create_app(
     app = FastAPI(title="AI Judge", version="0.1.0", lifespan=lifespan)
     app.include_router(router)
     app.include_router(target_router)
+    app.include_router(gpt_router)
 
     @app.exception_handler(TargetError)
     async def target_error_handler(request, error):

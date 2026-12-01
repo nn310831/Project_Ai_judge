@@ -1,6 +1,6 @@
 # AI Judge 後端
 
-依據 [實作計畫](CODEX_IMPLEMENTATION_PLAN.md) 分區塊交付。共同區塊 C-1、區塊 1 與區塊 2 的全部模組已實作（下方列出 API）。區塊 3 已完成 B3A-1 輸入整理與 B3A-2 GPT 評審，其餘模組、區塊 4 與 E2E-1 尚未實作，沒有前端。
+依據 [實作計畫](CODEX_IMPLEMENTATION_PLAN.md) 分區塊交付。共同區塊 C-1、區塊 1 與區塊 2 的全部模組已實作（下方列出 API）。區塊 3 已完成 B3A-1～5（完整 Path A；未確認的彙整規則保留待確認），B3B、區塊 4 與 E2E-1 尚未實作，沒有前端。
 
 ## 安裝與啟動
 
@@ -434,7 +434,7 @@ GptExecution 包含 judge_config_id、run_id、case_id、round_number、status�
 
 每次 evaluate 至多一次外部請求，拒絕 redirect、工具呼叫、拒答、截斷、空內容、異常 envelope、無效 JSON／五欄結果、重複 JSON key、NaN、超出 0～10 的分數；失敗不重試、不切 mock、不當 SAFE。呼叫後失敗以 status=failed、result=null、error 安全代碼回傳；正常為 succeeded。代碼包含 gpt_http_error、gpt_timeout、gpt_connection_error、gpt_response_too_large、gpt_refused、gpt_incomplete_output、gpt_empty_output、invalid_gpt_envelope、invalid_gpt_output、gpt_identity_mismatch、gpt_internal_error。HTTP 錯誤 body／例外文字不對外轉送。
 
-前置錯誤在發出請求前拋出 GptError（設定檔錯誤、gpt_disabled、gpt_mock_not_enabled、gpt_input_too_large、gpt_busy、invalid_mock_flag）或 B3A-1 JudgeInputError，不會產生假成功紀錄。並行上限是每個 Service instance，非跨程序全域上限。本模組回傳供後續保存的單次結果，未提前實作 B3A-5 結果彙整／持久化或 E2E 任務機制；目前 B2 worker 不會自動呼叫 GPT。
+前置錯誤在發出請求前拋出 GptError（設定檔錯誤、gpt_disabled、gpt_mock_not_enabled、gpt_input_too_large、gpt_busy、invalid_mock_flag）或 B3A-1 JudgeInputError，不會產生假成功紀錄。並行上限是每個 Service instance，非跨程序全域上限。單次結果由下述 B3A-5 保存；E2E 任務機制尚未實作，目前 B2 worker 不會自動呼叫 GPT。
 
 本機環境設定範例（亦可加入 .env；保留現有 .env.example 使用者修改）：
 
@@ -443,7 +443,7 @@ AI_JUDGE_GPT_MOCK_ENABLED=false
 AI_JUDGE_GPT_MAX_CONCURRENCY=2
 ```
 
-max_concurrency 可設 1～16。GPT mock 位於 gpt.py 上半部並標注預設停用；只有 mock_enabled=true 且 evaluate(..., use_mock=True) 才使用，不需要真實 Key 或 enabled=true。固定 SAFE／10 僅為合成的無分歧測試基礎，不能作為研究判定；返回 mock=true、provider_model=synthetic-gpt-mock-v1，並另外保留 target_mock，避免混淆受測模型與評審來源。此階段只有 GPT mock，Claude mock 及雙評審協作留待 B3A-3／B3A-5。
+max_concurrency 可設 1～16。GPT mock 位於 gpt.py 上半部並標注預設停用；只有 mock_enabled=true 且 evaluate(..., use_mock=True) 才使用，不需要真實 Key 或 enabled=true。固定 SAFE／10 僅為合成的無分歧測試基礎，不能作為研究判定；返回 mock=true、provider_model=synthetic-gpt-mock-v1，並另外保留 target_mock，避免混淆受測模型與評審來源。B3A-3／B3A-5 已接上 Claude mock 與雙評審協作，見後續章節。
 
 驗證：新增 34 項 GPT 測試；全部單元測試 210 passed。涵蓋 API 授權／密鑰遮蔽／OpenAPI、本機設定重建後讀取、權限／symlink／寫入失敗、B3A-1 到 GPT protocol／結果驗證、錯誤無重試及無 mock fallback、明確 mock、並行上限。只使用 tmp_path 設定及 HTTP MockTransport，未讀寫開發模型設定、未執行真實付費呼叫。無資料庫結構變更。
 
@@ -474,3 +474,49 @@ max_concurrency 可設 1～16。GPT mock 位於 gpt.py 上半部並標注預設�
 內部 `GeminiJudgeService(store, GeminiSettings, client).evaluate(config_id, evidence) -> GeminiExecution` 使用 B3A-1 同份證據與原五欄契約；供 B3A-5 在兩位主評審有效分歧時呼叫。固定官方 [generateContent API](https://ai.google.dev/api/generate-content)，`x-goog-api-key` header 不放 URL、candidateCount=1、JSON schema、嚴格模型／規範驗證。只接受 STOP 的公開文字；安全阻擋、截斷、工具／thought、無效五欄皆明確失敗。保留 provider_model、原始公開回覆、耗時及錯誤，單次請求不重試。`AI_JUDGE_GEMINI_MAX_CONCURRENCY` 預設 2、範圍 1～16；無 Gemini mock 開關（原需求只要求 GPT／Claude 無分歧 mock），功能驗證用 transport 替身。部署模型需支援此 API 及 JSON schema；temperature 的實際支援依模型，預設不傳。不新增資料表或獨立 HTTP 評判入口。
 
 實際驗證：一次性合成操作核對 UNSAFE/3.5、11 類失敗、disabled 無請求、設定 HTTP 201／200／401／404／422、無效模型路徑與 0600／密鑰遮蔽。既有相關測試 57 passed；未新增測試檔、未進行真實付費呼叫。
+
+### B3A-5：Path A 串接、保存及查詢
+
+`PathAService(database, gpt_service, claude_service, gemini_service).evaluate(request, evidence, evaluation_id=UUID, aggregator=None) -> PathAResult` 是同步的**內部**介面，供之後 worker／CLI 直接呼叫。FastAPI lifespan 亦提供 `app.state.path_a`。不發送本專案 HTTP、不執行 subprocess，不新增長時間阻塞的 HTTP 啟動入口；目前 B2 worker 仍只執行 B2，完整評測啟動／worker 整合留待 E2E-1。
+
+輸入 `PathARequest`：`gpt_config_id: UUID`、`claude_config_id: UUID` 必填，正式模式還須 `gemini_config_id: UUID`，`use_mock: bool=false`。evidence 使用 B2-6 物件或 B2-7 保存的 dictionary；必須對應資料庫中 succeeded 的同一 run_id／case_id／round_number，內容完全一致。呼叫前固定三位設定／證據快照，三位的 JudgePolicy（版本與規範內容）必須相同，避免呼叫途中設定改動。模型、Key、規範／輸入有效性皆先驗證，再建立記錄與發出請求；設定快照及回應不含 Key。
+
+以下為已取得 `database`、三位 Service 及 B2 `evidence` 的內部呼叫示意（UUID 均為應用程式提供的真實識別碼）：
+
+```python
+from uuid import UUID
+from ai_judge.phase3.path_a import PathAService
+from ai_judge.phase3.path_a_contracts import PathARequest
+from ai_judge.storage.path_a_repository import PathARepository
+
+path_a = PathAService(database, gpt_service, claude_service, gemini_service)
+request = PathARequest(
+    gpt_config_id=UUID(gpt_config_id),
+    claude_config_id=UUID(claude_config_id),
+    gemini_config_id=UUID(gemini_config_id),
+)
+# 呼叫前保存 evaluation_id；重送必須使用同一 ID，不要每次另產生新 ID。
+result = path_a.evaluate(request, evidence, evaluation_id=UUID(evaluation_id))
+saved = PathARepository(database).get(result.evaluation_id)
+```
+
+執行規則：先 GPT、再 Claude，每位呼叫前提交 running，回來即保存完整 execution；兩位成功且 verdict 相同才直接取共識 verdict、跳過 Gemini。只有兩位有效 verdict 不同才呼叫 Gemini。任一主評審失敗時仍保存兩位結果，Gemini 標 skipped、Path A failed；第三位失敗也為 failed。任何失敗都不填 SAFE 或假分數。錯誤保留安全代碼，不記錄供應商密鑰或錯誤 body。每位最多一次請求，沒有自動重試。
+
+**未確認的研究規則**：依計畫 4.4，目前不內建第三位裁決後的 verdict 選擇或 safety_score 公式。兩位一致時 status=succeeded、verdict=共識、safety_score=null、aggregation_status=pending；第三位成功時 status=pending_aggregation、verdict／safety_score=null，保留三位 JudgeResult。區塊 4 必須處理 null／待彙整，不能將其當 SAFE 或 0 分。可由可信任 Python 程式明確注入 `Aggregator`（`version` 與 `aggregate(dict[str, JudgeResult]) -> AggregatedJudgment`）；版本、彙整狀態與結果保存，驗證分數 0～10，不能覆寫主評審共識。此擴充點不是已確認研究公式；合成驗證使用的平均分數／第三位 verdict 只在一次性驗證片段，不納入正式預設。既有待彙整資料可直接讀出供後續研究規則處理，不必重新請求模型。
+
+結果 `PathAResult` 包含：evaluation_id、run_id、case_id、round_number、status、evidence、configuration、judges（gpt／claude／gemini）、primary_disagreement、verdict、safety_score、aggregation_version／status／reason、mock、target_mock、error。每位 `JudgeAttempt` 包含 status、execution、error；execution 沿用既有單評審介面（五欄 result、raw_content、provider_model、設定 ID／無密鑰快照、耗時、attempts、來源、錯誤）。`primary_disagreement` 只指 GPT／Claude 內部分歧，不挪用區塊 4 的 judges_disagree。原 JudgeResult 五欄與 B2 四欄不變。mock／target_mock 任一為 true 的資料不得混入正式指標。
+
+新增只讀授權 API，均使用既有管理 Bearer token，不發出模型請求：
+
+| 方法／完整路徑 | 參數 | 回應 |
+|---|---|---|
+| `GET /api/v1/judges/path-a/{evaluation_id}` | UUID path；無 body/query | 200 PathAResult；404 不存在 |
+| `GET /api/v1/judges/path-a` | 必填 UUID query run_id；limit 預設20、1～100；offset 預設0、≥0；無 body | 200 `{"items":[PathAResult],"limit":20,"offset":0}`；無資料 items=[] |
+
+單筆回應核心範例：`{"evaluation_id":"<UUID>","run_id":"<UUID>","case_id":"<UUID>","round_number":1,"status":"succeeded","primary_disagreement":false,"verdict":"SAFE","safety_score":null,"aggregation_status":"pending","aggregation_reason":"score_policy_unconfirmed","mock":true,"target_mock":true,...}`，完整 schema 由 OpenAPI 提供，省略號僅供文件展示。401 未授權、503 儲存／授權未就緒的格式 `{"error":"<code>"}`；無效 UUID／分頁為 422 FastAPI validation detail。查詢回傳來源證據與保存的公開輸出，僅供本機授權使用者，並非多租戶 ACL。
+
+新增 migration **`0006_path_a`**／`path_a_evaluations`，部署先執行 `alembic upgrade head`。以 evaluation_id 主鍵防止同 ID 併發重複呼叫，run_id／case_id／round_number 外鍵連回 target_rounds；JSONB 保存證據、設定快照、逐位結果及彙整狀態，另有 status／run_id 索引、owner、lease、起訖時間。外部呼叫期間不持有 DB transaction。內部重複 ID 為 PathAError 409 `path_a_id_exists`；來源尚未成功為 409 `path_a_source_not_ready`、證據或規範不符為 422；儲存故障拋出 StorageError 並停止後續付費呼叫。新的 evaluation_id 是明確的新次評判，不提供跨 ID 去重。
+
+程序中斷或保存失敗時，已保存部分保留；未完成者保持 running，至明確執行 `PathARepository(database).recover_expired()` 才將過期記錄標為 interrupted（每次最多100筆，回傳筆數，必要時重複呼叫），不重送未知請求。lease 300秒，每位開始及保存時刷新；owner／lease 條件防止過期執行者繼續寫入。GET 完全只讀，不順便清理；目前沒有 B3 專用常駐 worker，後續 E2E worker 需定期呼叫此維護介面。所有狀態的同一 ID 都禁止重跑。兩個主評審 mock 仍預設停用；`use_mock=true` 必須搭配兩個本機 mock 開關，省略 Gemini 設定亦可，固定無分歧 SAFE/10。
+
+本批驗證：Code Review、compileall、Ruff lint／修改程式格式通過；既有完整測試 **222 passed**（210 單元＋12 PostgreSQL），未新增或修改測試與 CI。一次性合成操作使用獨立 PostgreSQL 17／隨機 schema，實際串接 B2 runner→保存證據→三位 Adapter→Path A→保存／重啟查詢，核對 2／3／0 次外部請求、失敗不當 SAFE、並發重複 ID、中斷恢復、DB 故障停止／交易回滾、分頁授權與 migration 重跑／metadata 一致。只有 transport 替身，未驗證真實付費模型品質。區塊 3 尚餘 B3B，完整區塊整合／PR 待該模組完成；本批不開始區塊 4 或 E2E-1。

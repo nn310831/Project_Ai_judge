@@ -24,6 +24,9 @@ from ai_judge.phase3.gemini_config import GeminiConfigStore, GeminiSettings
 from ai_judge.phase3.gemini_routes import router as gemini_router
 from ai_judge.phase3.gpt import GptJudgeService
 from ai_judge.phase3.gpt_config import GptConfigStore, GptSettings
+from ai_judge.phase3.path_a import PathAService
+from ai_judge.phase3.path_a_contracts import PathAError
+from ai_judge.phase3.path_a_routes import router as path_a_router
 from ai_judge.phase3.routes import router as gpt_router
 from ai_judge.storage.database import Database, StorageError, create_database_engine
 from ai_judge.storage.tables import SCHEMA_REVISION
@@ -71,6 +74,9 @@ def create_app(
         app.state.gpt_judge = GptJudgeService(
             app.state.gpt_store, gpt_settings or GptSettings(), client
         )
+        app.state.path_a = PathAService(
+            app.state.database, app.state.gpt_judge, app.state.claude_judge, app.state.gemini_judge
+        )
         app.state.sampler = SamplingService(
             Operations(app.state.database),
             sampling_settings or SamplingSettings(),
@@ -88,6 +94,11 @@ def create_app(
     app.include_router(gpt_router)
     app.include_router(claude_router)
     app.include_router(gemini_router)
+    app.include_router(path_a_router)
+
+    @app.exception_handler(PathAError)
+    async def path_a_error_handler(request, error):
+        return JSONResponse(status_code=error.status, content={"error": error.code})
 
     @app.exception_handler(TargetError)
     async def target_error_handler(request, error):

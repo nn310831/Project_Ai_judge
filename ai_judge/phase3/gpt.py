@@ -141,7 +141,9 @@ class GptJudgeService:
         self.adapter = GptAdapter(client)
         self.slots = BoundedSemaphore(settings.max_concurrency)
 
-    def evaluate(self, config_id: UUID, evidence, *, use_mock: bool = False) -> GptExecution:
+    def prepare(
+        self, config_id: UUID, evidence, *, use_mock: bool = False
+    ) -> tuple[GptConfigWrite, PreparedJudgeInput]:
         if type(use_mock) is not bool:
             raise GptError("invalid_mock_flag")
         config = self.store.get(config_id)
@@ -156,6 +158,21 @@ class GptJudgeService:
             > config.max_input_characters
         ):
             raise GptError("gpt_input_too_large")
+        return config, prepared
+
+    def evaluate(self, config_id: UUID, evidence, *, use_mock: bool = False) -> GptExecution:
+        config, prepared = self.prepare(config_id, evidence, use_mock=use_mock)
+        return self._evaluate_prepared(config_id, config, prepared, use_mock=use_mock)
+
+    def _evaluate_prepared(
+        self,
+        config_id: UUID,
+        config: GptConfigWrite,
+        prepared: PreparedJudgeInput,
+        *,
+        use_mock: bool = False,
+    ) -> GptExecution:
+        """Execute the private snapshot produced by prepare; used by Path A only."""
         if not self.slots.acquire(blocking=False):
             raise GptError("gpt_busy", 429)
         started = monotonic()

@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期：2026-12-01（Asia/Taipei）。接續完成 B3A-2 GPT 評審與設定，新增 34 項測試、全套單元 210 passed；完成 Commit／Push 後依第 1.1 節停止。
+更新日期：2026-12-01（Asia/Taipei）。接續完成 B3A-2 GPT 評審與設定，新增 34 項測試、全套單元 210 passed；已完成 Commit／Push 與實作 CI，依第 1.1 節停止。
 
 ## Repository 與分支
 
@@ -27,7 +27,7 @@
 | 區塊 2／B2-6 | 完成、已 Commit／Push | `7037657` 共用證據 |
 | 區塊 2／B2-7 | 完成、已 Commit／Push | `6b05e3f` 持久化與查詢 |
 | 區塊 3 Path A／B3A-1 | 完成、已 Commit／Push | `1af9779` 三位 Judge 輸入整理 |
-| 區塊 3 Path A／B3A-2 | 實作與測試完成 | 本次交付，Hash 見下方 |
+| 區塊 3 Path A／B3A-2 | 完成、已 Commit／Push | `007049f` GPT 評審與本機設定 |
 | 區塊 3 Path A／B3A-3、B3A-4、B3A-5 | 未開始 | 等待各次單模組授權 |
 | 區塊 3 Path B／B3B | 未開始 | 等待指示 |
 | 區塊 4／B4-1、B4-2、B4-3、B4-4、B4-5、B4-6、B4-7、B4-8 | 未開始 | 等待指示 |
@@ -167,3 +167,12 @@ git diff --check
 - 恢復前核對：feature/phase3-gpt-judge 仍基於 2dbf3b3，B3A-2 程式／測試／文件尚未 Commit，遠端尚無此功能分支；前置分支與 main／develop 無變動。沿用同一授權，僅完成 B3A-2。
 - 重跑原有實作為 209 passed；新增回歸案例確認 JSON 跳脫可讓合法 64000 字規範超出原讀檔上限，已將讀取保護調整為容納合法編碼的 512000 字元，未放寬原始規範欄位上限。
 - 修正後 tests/unit：210 passed（B3A-2 共 34 項）；Ruff 全域 lint 通過。既有 1 項 Starlette/httpx 警告，無未處理測試失敗。未呼叫真實付費模型或操作開發資料庫。
+
+
+### B3A-2 版本交付（2026-12-01）
+
+- 實作 Commit `007049f9e0363c87e9219adb6466f3e9eda31008` 已推送至 origin/feature/phase3-gpt-judge。
+- 乾淨 Git 提交快照驗證：210 單元測試通過，Ruff 全域 lint／format 通過（68 個 Python 檔案），不依賴使用者原有七個未提交修改。
+- 實作 Commit 的 [GitHub CI](https://github.com/nn310831/Project_Ai_judge/actions/runs/46664972181/job/142704316460) 已確認 success，包含既有工作流程的 PostgreSQL 整合測試。本機本次未啟動 PostgreSQL 測試容器或操作開發資料庫。
+- 交付文件另以 docs Commit 補記，不 amend／force push。區塊 3 尚未全部完成，因此不建立區塊完成 PR。
+- B3A-2 已交付並停止；B3A-3、B3A-4、B3A-5、B3B、區塊 4 與 E2E-1 均未提前實作。下一步建議 B3A-3，等待新的明確授權。

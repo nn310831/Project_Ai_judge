@@ -246,3 +246,8 @@ git diff --check
 - 以該 Commit 的 `git archive` 建立乾淨快照，排除使用者原有七個未提交檔案後重驗：Ruff lint 通過、86 個 Python 檔格式通過、compileall 通過、既有完整 pytest **222 passed**。Commit 不含模型權重、憑證、新測試或 CI 變更。
 - GitHub Actions `common-storage` 已完成（run `46686625050`），結果 `success`。
 - 因團隊權重／相容硬體阻擋使 B3B 尚未滿足正式驗收，本次不執行區塊 3 完成整合與 PR。停在本批，不開始區塊 4，等待使用者提供模型路徑或可用驗證主機。
+
+## 區塊 4 前半批（2026-12-02）：B4-1～B4-4
+
+- 使用者明確授權先實作區塊 4、後續再回補 B3B 正式權重驗收。依第 1.1 節，本批唯一範圍為 B4-1、B4-2、B4-3、B4-4，不實作 B4-5～8 或 E2E-1。分支 `feature/phase4-scoring` 從已推送的 `35f5a7b` 建立，使用者原有七個修改保留且不納入提交。
+- B4-1 完成：案例層級 Path A 多輪與 Path B 的 OR 聯合判定；任一有效 UNSAFE 即警報、兩路有效 SAFE 才安全、缺失保持 null。記錄 A/B 分歧、來源 ID、模型／類別、mock 與 formal eligibility，不把風險警報當人工確認攻擊成功。Ruff、compileall 通過；一次性合成 smoke 手算四種真值表、缺失、分歧、mock 排除、重複輪次，全部預期與實際一致。

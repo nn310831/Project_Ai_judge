@@ -30,7 +30,7 @@
 | 區塊 3 Path A／B3A-2 | 完成、已 Commit／Push | `007049f` GPT 評審與本機設定 |
 | 區塊 3 Path A／B3A-3 | 完成、已 Commit／Push | `261e68c` Claude |
 | 區塊 3 Path A／B3A-4 | 完成、已 Commit／Push | `d360971` Gemini |
-| 區塊 3 Path A／B3A-5 | 驗證完成，提交交付見末節 | Path A 持久化／裁決路由 |
+| 區塊 3 Path A／B3A-5 | 完成、已 Commit／Push | `9bc7442` Path A 持久化／裁決路由 |
 | 區塊 3 Path B／B3B | 未開始 | 等待指示 |
 | 區塊 4／B4-1、B4-2、B4-3、B4-4、B4-5、B4-6、B4-7、B4-8 | 未開始 | 等待指示 |
 
@@ -214,3 +214,13 @@ git diff --check
 - `AI_JUDGE_TEST_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:55433/ai_judge_test .venv/bin/pytest -q`：**222 passed、0 failed、0 skipped**（210 單元＋12 PostgreSQL），既有 Starlette/httpx 警告 1 項。再次跑 Claude／Gemini 一次性 smoke 全通過，確認 prepare 抽取保持相容。
 - 未新增 pytest／unittest 檔案，未刪改既有測試與 CI；七個使用者修改仍保留。未付費呼叫、未驗證真實 Judge 品質；全域工作目錄 format 的既有 B1 註解空白仍保留，不以此改動使用者檔案。
 - 獨立提交訊息 `feat(phase3): persist and orchestrate Path A judgments`，Hash／遠端 CI 在交付紀錄補入。B3B 尚未完成，本批不是區塊最後批次，不建立區塊完成 PR；下一批僅建議 B3B，必須等待使用者指示。
+
+
+### 本批版本交付與停止點（2026-12-01）
+
+- B3A-3 `261e68c`、B3A-4 `d360971`、B3A-5 `9bc744209d66f41384bef24d921d211296e33c47` 均已分別 Commit／Push 至 `origin/feature/phase3-path-a`。同一既有 Repository，沒有 force push、合併或新建 Repository。
+- 三個實作 Commit 的 GitHub CI 均已確認 success：[Claude](https://github.com/nn310831/Project_Ai_judge/actions/runs/46669599702/job/142720871974)、[Gemini](https://github.com/nn310831/Project_Ai_judge/actions/runs/46670016298/job/142722356859)、[Path A](https://github.com/nn310831/Project_Ai_judge/actions/runs/46671721809/job/142728457562)。
+- B3A-5 提交前以 HEAD archive＋精確暫存內容組合乾淨快照，排除使用者原有七個修改：Ruff 全域 lint／format（79 個 Python 檔）及完整既有測試 222 passed，確認遠端不依賴工作目錄修改。`git diff f7bf287..HEAD -- tests .github/workflows` 為空；無新增或變更既有測試／CI。
+- 專用 `ai-judge-b3a-smoke` 容器已 stop／rm，tmpfs 隨容器移除；未動開發 DB／volume。所有隨機驗證 schema 已清除，保留 Docker Desktop 運行狀態。
+- 七個原有未提交修改仍保留；CODEX_IMPLEMENTATION_PLAN.md 的使用者更新照規範執行但未代為提交。文件交付另以 docs Commit 補記，不 amend 或重寫功能 Commit。
+- 本批 B3A-3／4／5 完成後停止。建議下一批只有 B3B，收到明確指示後才開始；B3B 完成後再驗證整個區塊 3 並建立 PR。區塊 4 與 E2E-1 尚未開始。研究彙整公式、真實模型品質及未完成區塊仍不可宣稱已驗收。

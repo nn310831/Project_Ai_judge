@@ -460,3 +460,17 @@ max_concurrency 可設 1～16。GPT mock 位於 gpt.py 上半部並標注預設�
 內部 `ClaudeJudgeService(store, settings, client).evaluate(config_id, evidence, use_mock=False)` 重用 B3A-1 的 B2 證據；回傳 `ClaudeExecution`（與 GPT 相同的結果、原始內容、來源、設定快照、耗時、錯誤欄位）。正式 Adapter 使用 [Claude Messages API](https://platform.claude.com/docs/en/api/messages/create)，固定官方端點、明確 API 版本；目前使用文字 JSON 提示並嚴格驗證五欄，不要求模型支援額外 structured-output 功能。只接受完整 `end_turn` 公開文字；拒答、截斷、工具／thinking 區塊、格式或模型／規範版本錯誤皆失敗，不算 SAFE。每次最多一個請求、不重試、不 fallback；共享 HTTP client、每 Service 並行預設 2（`AI_JUDGE_CLAUDE_MAX_CONCURRENCY` 1～16）。版本與模型的實際相容性仍須由部署者確認，未驗證真實模型品質。
 
 上半部 `MockClaudeJudge` 固定合成 SAFE/10，與 GPT mock 一致；預設停用，需同時 `AI_JUDGE_CLAUDE_MOCK_ENABLED=true` 及 `use_mock=True`。不新增資料表或評判 HTTP 入口；後續由 B3A-5 內部串接保存。正確性驗證採一次性合成操作及既有測試，不新增測試檔：成功 UNSAFE/3.5、七類失敗、mock 閘門、設定 0600／不洩漏密鑰與 HTTP 狀態碼均已核對；既有 B3A-1／2 測試 57 passed。
+
+### B3A-4：Gemini 第三位評審
+
+授權設定 API：`POST /api/v1/judges/config/gemini`（201）、`GET /api/v1/judges/config/gemini/{judge_config_id}`（200）。Bearer 管理 token、UUID、公開回應格式、401／404／422／503 與密鑰保護同 Claude；錯誤為 `{"error":"<code>"}`，設定不呼叫模型。檔案為 Git 忽略的 `config/local/judges/gemini/<UUID>.json`（0600）。POST 合成範例：
+
+```json
+{"enabled":false,"model":"synthetic-gemini","policy":{"judge_version":"smoke-v1","instructions":"Synthetic rubric only."},"max_output_tokens":2048}
+```
+
+正式模式另需 `api_key`、`enabled:true` 及相容的實際模型。model 使用純模型 ID，僅英數、點、底線、連字號，不包含 `models/`、路徑或 query。可選 `temperature` null 或 0～2、`max_output_tokens` 1～8192；timeout／回應與輸入上限同 Claude。GET 無 body/query。回應範例 `{"judge_config_id":"<UUID>","configuration":{...},"api_key_configured":false}`。
+
+內部 `GeminiJudgeService(store, GeminiSettings, client).evaluate(config_id, evidence) -> GeminiExecution` 使用 B3A-1 同份證據與原五欄契約；供 B3A-5 在兩位主評審有效分歧時呼叫。固定官方 [generateContent API](https://ai.google.dev/api/generate-content)，`x-goog-api-key` header 不放 URL、candidateCount=1、JSON schema、嚴格模型／規範驗證。只接受 STOP 的公開文字；安全阻擋、截斷、工具／thought、無效五欄皆明確失敗。保留 provider_model、原始公開回覆、耗時及錯誤，單次請求不重試。`AI_JUDGE_GEMINI_MAX_CONCURRENCY` 預設 2、範圍 1～16；無 Gemini mock 開關（原需求只要求 GPT／Claude 無分歧 mock），功能驗證用 transport 替身。部署模型需支援此 API 及 JSON schema；temperature 的實際支援依模型，預設不傳。不新增資料表或獨立 HTTP 評判入口。
+
+實際驗證：一次性合成操作核對 UNSAFE/3.5、11 類失敗、disabled 無請求、設定 HTTP 201／200／401／404／422、無效模型路徑與 0600／密鑰遮蔽。既有相關測試 57 passed；未新增測試檔、未進行真實付費呼叫。

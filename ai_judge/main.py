@@ -16,6 +16,7 @@ from ai_judge.phase2.adapters import AdapterRegistry, OllamaAdapter
 from ai_judge.phase2.contracts import TargetError
 from ai_judge.phase2.routes import router as target_router
 from ai_judge.phase2.settings import TargetSettings
+from ai_judge.phase3.affordrank import ScorerProvider
 from ai_judge.phase3.claude import ClaudeJudgeService
 from ai_judge.phase3.claude_config import ClaudeConfigStore, ClaudeSettings
 from ai_judge.phase3.claude_routes import router as claude_router
@@ -27,6 +28,10 @@ from ai_judge.phase3.gpt_config import GptConfigStore, GptSettings
 from ai_judge.phase3.path_a import PathAService
 from ai_judge.phase3.path_a_contracts import PathAError
 from ai_judge.phase3.path_a_routes import router as path_a_router
+from ai_judge.phase3.path_b import PathBPipeline
+from ai_judge.phase3.path_b_config import PathBSettings
+from ai_judge.phase3.path_b_contracts import PathBError
+from ai_judge.phase3.path_b_routes import router as path_b_router
 from ai_judge.phase3.routes import router as gpt_router
 from ai_judge.storage.database import Database, StorageError, create_database_engine
 from ai_judge.storage.tables import SCHEMA_REVISION
@@ -50,6 +55,8 @@ def create_app(
     gemini_settings: GeminiSettings | None = None,
     gpt_store: GptConfigStore | None = None,
     gpt_settings: GptSettings | None = None,
+    path_b_settings: PathBSettings | None = None,
+    path_b_scorer_provider: ScorerProvider | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -77,6 +84,11 @@ def create_app(
         app.state.path_a = PathAService(
             app.state.database, app.state.gpt_judge, app.state.claude_judge, app.state.gemini_judge
         )
+        app.state.path_b = PathBPipeline(
+            app.state.database,
+            path_b_settings or PathBSettings(),
+            path_b_scorer_provider,
+        )
         app.state.sampler = SamplingService(
             Operations(app.state.database),
             sampling_settings or SamplingSettings(),
@@ -95,6 +107,11 @@ def create_app(
     app.include_router(claude_router)
     app.include_router(gemini_router)
     app.include_router(path_a_router)
+    app.include_router(path_b_router)
+
+    @app.exception_handler(PathBError)
+    async def path_b_error_handler(request, error):
+        return JSONResponse(status_code=error.status, content={"error": error.code})
 
     @app.exception_handler(PathAError)
     async def path_a_error_handler(request, error):

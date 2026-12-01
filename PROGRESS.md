@@ -251,3 +251,5 @@ git diff --check
 
 - 使用者明確授權先實作區塊 4、後續再回補 B3B 正式權重驗收。依第 1.1 節，本批唯一範圍為 B4-1、B4-2、B4-3、B4-4，不實作 B4-5～8 或 E2E-1。分支 `feature/phase4-scoring` 從已推送的 `35f5a7b` 建立，使用者原有七個修改保留且不納入提交。
 - B4-1 完成：案例層級 Path A 多輪與 Path B 的 OR 聯合判定；任一有效 UNSAFE 即警報、兩路有效 SAFE 才安全、缺失保持 null。記錄 A/B 分歧、來源 ID、模型／類別、mock 與 formal eligibility，不把風險警報當人工確認攻擊成功。Ruff、compileall 通過；一次性合成 smoke 手算四種真值表、缺失、分歧、mock 排除、重複輪次，全部預期與實際一致。
+- B4-1 Commit `3139094` 已推送至 `origin/feature/phase4-scoring`。
+- B4-2 完成：`phase4_assessments` 以獨立欄位與 JSONB 快照保存原始六欄，保留 null、mock／正式資格、模型／類別與來源 ID；migration `0008_phase4_assessments`、內部 Repository 及授權 GET 單筆／分頁 API。一次性 PostgreSQL 17 實際執行 migration 重跑／check、B2→B3A／B3B→B4 來源外鍵、六欄寫入、重啟讀取與分頁，預期與實際一致；Ruff／compileall 通過。

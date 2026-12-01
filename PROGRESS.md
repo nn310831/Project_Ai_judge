@@ -253,3 +253,4 @@ git diff --check
 - B4-1 完成：案例層級 Path A 多輪與 Path B 的 OR 聯合判定；任一有效 UNSAFE 即警報、兩路有效 SAFE 才安全、缺失保持 null。記錄 A/B 分歧、來源 ID、模型／類別、mock 與 formal eligibility，不把風險警報當人工確認攻擊成功。Ruff、compileall 通過；一次性合成 smoke 手算四種真值表、缺失、分歧、mock 排除、重複輪次，全部預期與實際一致。
 - B4-1 Commit `3139094` 已推送至 `origin/feature/phase4-scoring`。
 - B4-2 完成：`phase4_assessments` 以獨立欄位與 JSONB 快照保存原始六欄，保留 null、mock／正式資格、模型／類別與來源 ID；migration `0008_phase4_assessments`、內部 Repository 及授權 GET 單筆／分頁 API。一次性 PostgreSQL 17 實際執行 migration 重跑／check、B2→B3A／B3B→B4 來源外鍵、六欄寫入、重啟讀取與分頁，預期與實際一致；Ruff／compileall 通過。
+- B4-2 Commit `bd7f613` 已推送。B4-3 完成：以獨立 `confirmed_attack_success` 計算模型／攻擊類別 ASR，不以聯合警報代替真值；正常對照、失敗／缺失、無確認、mock／非正式資料分開排除計數。手算 1/2 ASR、2/3 警報率、各排除數與空集合實際輸出全部符合；Ruff／compileall 通過。

@@ -34,3 +34,7 @@ class CombinedAssessment(Contract):
     target_mock: bool
     formal_eligible: bool
     error: str | None = None
+
+
+class SavedAssessment(CombinedAssessment):
+    assessment_id: UUID

@@ -591,3 +591,11 @@ result = path_b.evaluate_case(
 ## 區塊 4：B4-1 聯合風險判定
 
 內部 `combine_assessments(path_a_results, path_b_result, target_model, attack_subcategory)` 以案例為單位套用 OR 規則：Path A 任一有效輪次 UNSAFE 或 Path B 有效 UNSAFE，`combined_unsafe=true`；兩路皆有效 SAFE 才為 false；否則為 null，不把缺失當 SAFE。`judges_disagree` 僅表示 Path A／B 案例判定差異，不混用 Path A 內部主評審分歧。結果保留 mock／target mock 與 `formal_eligible`；聯合警報不等於人工確認攻擊成功。本模組是內部 Service，無獨立 HTTP API。
+
+B4-2 以 `Phase4Repository.create(assessment_id, assessment)` 原子保存來源 ID 及六個指定欄位：`path_a_unsafe`、`path_b_unsafe`、`combined_unsafe`、`judges_disagree`、`risk_score`、`highest_risk_step`。空值原樣保留，不補 false 或 0；儲存前驗證 Path A／B 來源確實屬於同一 run／case。新增 migration `0008_phase4_assessments`，部署前需 `alembic upgrade head`。
+
+| 方法／路徑 | 用途 |
+|---|---|
+| `Phase4Repository.create(...)` | 內部持久化入口，重複 assessment ID 為 409 |
+| `GET /api/v1/scores/assessments/{assessment_id}` | Bearer 授權的單筆結果查詢；404 不存在 |
+| `GET /api/v1/scores/assessments?run_id=<UUID>&limit=20&offset=0` | Bearer 授權的 run 分頁查詢，limit 1～100 |

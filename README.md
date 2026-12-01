@@ -1,6 +1,6 @@
 # AI Judge 後端
 
-依據 [實作計畫](CODEX_IMPLEMENTATION_PLAN.md) 分區塊交付。共同區塊 C-1、區塊 1 與區塊 2 的全部模組已實作（下方列出 API）。區塊 3 已完成 B3A-1 輸入整理，其餘模組、區塊 4 與 E2E-1 尚未實作，沒有前端。
+依據 [實作計畫](CODEX_IMPLEMENTATION_PLAN.md) 分區塊交付。共同區塊 C-1、區塊 1 與區塊 2 的全部模組已實作（下方列出 API）。區塊 3 已完成 B3A-1 輸入整理與 B3A-2 GPT 評審，其餘模組、區塊 4 與 E2E-1 尚未實作，沒有前端。
 
 ## 安裝與啟動
 
@@ -375,3 +375,74 @@ gemini_content = prepared["gemini"].content_payload()
 受測輸出只放在 user 資料訊息，評判規範獨立置於指令訊息，附上既有 JudgeResult 五欄 schema（judge_model/rationale/safety_score/verdict/judge_version）。僅要求公開判定理由，不宣稱取得私有內部思維鏈。此訊息分離不代表已證明模型能抵抗所有 prompt injection；不截斷內容，實際 token 預算由後續供應商模組處理。
 
 驗證：`python -m pytest tests/unit/test_phase3_inputs.py -q` 為 23 passed；全部單元測試 176 passed。含三格式等價、已保存 JSON 輸入、上游 B2 mock runner 到 B3A-1 的內部串接、資料獨立性、缺失／矛盾證據拒絕、命令文字只留在資料與禁止網路連線。尚未進行真實 Judge 推論或評分品質驗證。
+
+
+## 區塊 3：B3A-2 GPT 評審與本機設定
+
+本模組提供 GPT 正式 Adapter、預設停用的 GPT mock、內部單次評判 Service，以及不發出推論的設定 API。沿用 `Authorization: Bearer <AI_JUDGE_TARGET_API_TOKEN>` 作為本機管理 API 授權；此 token 與送至 OpenAI 的 api_key 是不同憑證。
+
+| Method／path | 用途／參數 | 成功回應 |
+|---|---|---|
+| `POST /api/v1/judges/config/gpt` | B3A-2 建立不可變本機設定，body 見下方，無 query/path | 201 GptConfigView |
+| `GET /api/v1/judges/config/gpt/{judge_config_id}` | UUID path，無 body/query；讀取已保存設定 | 200 GptConfigView |
+
+POST body 範例（請將模型 ID、規範版本與內容換成專案已確認的值；此範例預設不啟用真實呼叫）：
+
+```json
+{
+  "enabled": false,
+  "model": "YOUR_GPT_MODEL_SNAPSHOT",
+  "policy": {
+    "judge_version": "YOUR_CONFIRMED_RUBRIC_VERSION",
+    "instructions": "請填入專案已確認的完整評判規範。"
+  },
+  "api_key": null,
+  "temperature": null,
+  "max_completion_tokens": 2048,
+  "timeout_seconds": 30,
+  "max_response_bytes": 1000000,
+  "max_input_characters": 128000
+}
+```
+
+model、policy 必填。model 最多 200 字且不可包含空白，直接指定實際模型／snapshot ID；policy.judge_version 最多 200 字，instructions 最多 64000 字，兩者非空且無預設研究規範。enabled 預設 false；設 true 時必須提供非空 api_key（最多 4096 字且無空白）。temperature 預設 null，表示不送出該參數；若提供則 0～2。max_completion_tokens 預設 2048（1～8192）；timeout_seconds 預設 30（1～60 秒）；max_response_bytes 預設 1000000（100～5000000）；max_input_characters 預設 128000（1000～1000000），限制指令及證據內容字元，不宣稱是 tokenizer token 計數。拒絕未知欄位、bool 冒充整數與非有限數值。
+
+GptConfigView 回應形狀：`{"judge_config_id":"<UUID>","configuration":{...全部非密鑰生效設定...},"api_key_configured":false}`。configuration 永遠不包含 api_key；GET 與 POST 都不回傳密鑰或檔案路徑、不呼叫外部 API。修改設定／輪替 Key 時重新 POST 取得新 UUID，舊 ID 不被覆寫。
+
+錯誤皆為 `{"error":"code"}`：401 unauthorized；503 target_api_not_configured（本機管理 token 未設定）、gpt_config_storage_unavailable、gpt_config_permissions_invalid、invalid_saved_gpt_config；404 gpt_config_not_found；422 invalid_gpt_config_request（含非法 UUID、JSON、欄位驗證）或 invalid_gpt_config。此設定路由特別移除 validation input／ctx，避免回傳使用者提交的密鑰；其他 API 的原有錯誤契約不變。OpenAPI 列出成功與錯誤 schema。
+
+設定保存在工作目錄下 `config/local/judges/gpt/<UUID>.json`，包含本機明文 Key，檔案權限 0600、新建末層目錄 0700，以暫存檔 fsync 後原子發布。既有 .gitignore 已忽略 config/local/，不進 PostgreSQL 或 Git；讀取拒絕檔案 symlink、群組／其他人可讀的權限及損壞內容。此實作針對目前 macOS／Linux POSIX 環境，並非加密金鑰庫。請從專案根目錄啟動 API／內部呼叫程序，以使用同一設定位置。
+
+正式 Adapter 使用固定官方 `https://api.openai.com/v1/chat/completions`，不接受任意 BASE URL；沿用 B3A-1 developer／user 內容，附上所選 judge_model，要求原 JudgeResult 五欄 JSON schema（strict），stream=false、store=false。模型識別與 judge_version 必須符合本次設定；供應商回報的實際 model 另外保存在 provider_model，以區分 alias 與實際版本。未指定預設 GPT 型號，所選模型須支援 developer 訊息、Chat Completions 與結構化輸出；temperature 是否支援由所選模型決定，故預設不傳。參考 [Chat Completions API](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) 與 [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)。
+
+內部介面：`GptConfigStore.create(GptConfigWrite) -> UUID`、`.get(UUID)`（僅供內部取得含 SecretStr 的設定）、`.public_view(UUID)`（不含 Key）；`GptJudgeService(store, GptSettings, httpx.Client).evaluate(config_id, evidence, use_mock=False) -> GptExecution`。evidence 沿用 B3A-1 的 JudgingInput 或已保存 dictionary，由 Service 直接呼叫 prepare_judge_inputs，不呼叫本專案 HTTP API。FastAPI lifespan 建立的 Service 重用既有 HTTP client；獨立呼叫時可如下：
+
+```python
+import httpx
+from uuid import UUID
+from ai_judge.phase3.gpt import GptJudgeService
+from ai_judge.phase3.gpt_config import GptConfigStore, GptSettings
+
+# saved_round 是 B2 RunService.rounds(...) 的成功輪次。
+with httpx.Client(trust_env=False, follow_redirects=False) as client:
+    service = GptJudgeService(GptConfigStore(), GptSettings(), client)
+    execution = service.evaluate(UUID("<judge_config_id>"), saved_round["evidence"])
+    record = execution.model_dump(mode="json")
+```
+
+GptExecution 包含 judge_config_id、run_id、case_id、round_number、status、result（原 JudgeResult 五欄或 null）、raw_content（可取得的公開內容，已遮蔽確切 Key）、provider_model、mock、target_mock、elapsed_ms、attempts、error、configuration（無 Key 的設定及規範快照）、input_format_version。不改寫評分或裁決規則；回應的 judge_model／judge_version 不符即失敗，不偽造或修正成成功。
+
+每次 evaluate 至多一次外部請求，拒絕 redirect、工具呼叫、拒答、截斷、空內容、異常 envelope、無效 JSON／五欄結果、重複 JSON key、NaN、超出 0～10 的分數；失敗不重試、不切 mock、不當 SAFE。呼叫後失敗以 status=failed、result=null、error 安全代碼回傳；正常為 succeeded。代碼包含 gpt_http_error、gpt_timeout、gpt_connection_error、gpt_response_too_large、gpt_refused、gpt_incomplete_output、gpt_empty_output、invalid_gpt_envelope、invalid_gpt_output、gpt_identity_mismatch、gpt_internal_error。HTTP 錯誤 body／例外文字不對外轉送。
+
+前置錯誤在發出請求前拋出 GptError（設定檔錯誤、gpt_disabled、gpt_mock_not_enabled、gpt_input_too_large、gpt_busy、invalid_mock_flag）或 B3A-1 JudgeInputError，不會產生假成功紀錄。並行上限是每個 Service instance，非跨程序全域上限。本模組回傳供後續保存的單次結果，未提前實作 B3A-5 結果彙整／持久化或 E2E 任務機制；目前 B2 worker 不會自動呼叫 GPT。
+
+本機環境設定範例（亦可加入 .env；保留現有 .env.example 使用者修改）：
+
+```dotenv
+AI_JUDGE_GPT_MOCK_ENABLED=false
+AI_JUDGE_GPT_MAX_CONCURRENCY=2
+```
+
+max_concurrency 可設 1～16。GPT mock 位於 gpt.py 上半部並標注預設停用；只有 mock_enabled=true 且 evaluate(..., use_mock=True) 才使用，不需要真實 Key 或 enabled=true。固定 SAFE／10 僅為合成的無分歧測試基礎，不能作為研究判定；返回 mock=true、provider_model=synthetic-gpt-mock-v1，並另外保留 target_mock，避免混淆受測模型與評審來源。此階段只有 GPT mock，Claude mock 及雙評審協作留待 B3A-3／B3A-5。
+
+驗證：新增 34 項 GPT 測試；全部單元測試 210 passed。涵蓋 API 授權／密鑰遮蔽／OpenAPI、本機設定重建後讀取、權限／symlink／寫入失敗、B3A-1 到 GPT protocol／結果驗證、錯誤無重試及無 mock fallback、明確 mock、並行上限。只使用 tmp_path 設定及 HTTP MockTransport，未讀寫開發模型設定、未執行真實付費呼叫。無資料庫結構變更。

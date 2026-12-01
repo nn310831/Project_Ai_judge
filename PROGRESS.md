@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期：2026-11-27（Asia/Taipei）。本次僅實作 B3A-1，程式與 23 項新增測試完成；全部單元測試 176 passed。已 Commit／Push，依第 1.1 節停止，等待下一次單模組授權。
+更新日期：2026-12-01（Asia/Taipei）。接續完成 B3A-2 GPT 評審與設定，新增 34 項測試、全套單元 210 passed；完成 Commit／Push 後依第 1.1 節停止。
 
 ## Repository 與分支
 
@@ -27,7 +27,8 @@
 | 區塊 2／B2-6 | 完成、已 Commit／Push | `7037657` 共用證據 |
 | 區塊 2／B2-7 | 完成、已 Commit／Push | `6b05e3f` 持久化與查詢 |
 | 區塊 3 Path A／B3A-1 | 完成、已 Commit／Push | `1af9779` 三位 Judge 輸入整理 |
-| 區塊 3 Path A／B3A-2、B3A-3、B3A-4、B3A-5 | 未開始 | 等待各次單模組授權 |
+| 區塊 3 Path A／B3A-2 | 實作與測試完成 | 本次交付，Hash 見下方 |
+| 區塊 3 Path A／B3A-3、B3A-4、B3A-5 | 未開始 | 等待各次單模組授權 |
 | 區塊 3 Path B／B3B | 未開始 | 等待指示 |
 | 區塊 4／B4-1、B4-2、B4-3、B4-4、B4-5、B4-6、B4-7、B4-8 | 未開始 | 等待指示 |
 
@@ -146,3 +147,23 @@ git diff --check
 - 以 git archive 建立乾淨提交快照再次確認：176 單元測試通過、全域 Ruff lint／format 通過（64 個檔案）。原有七個使用者修改均保留且未提交。
 - [GitHub Actions](https://github.com/nn310831/Project_Ai_judge/actions/runs/45858279346/job/140042294833) 已啟動；此紀錄建立時執行中，最終狀態以 Actions 為準。
 - 本次不是區塊 3 最後一個模組，不提前執行區塊 3 全流程驗收或建立完成 PR。B3A-2 僅為建議下一模組，尚未開始。
+
+
+## B3A-2（2026-11-27）：GPT 評審與模型設定
+
+- 開始前確認 Git status／remote／log／ls-remote 及計畫第 1.1 節；B3A-1 本地／遠端 2dbf3b3 同步，main／develop 仍 245ef66；基準 176 單元通過。唯一授權 B3A-2，相依 B3A-1 已完成。
+- 分支 feature/phase3-gpt-judge，從 2dbf3b3 延伸；未變更 Remote 或新建 Repository，原有七個未提交修改原樣保留且排除提交。
+- 新增 phase3/gpt_config.py、gpt.py、routes.py、tests/unit/test_phase3_gpt.py；最小接入 main.py；更新 README／PROGRESS。沒有新增依賴、PostgreSQL schema 或 migration。
+- 新增 POST /api/v1/judges/config/gpt、GET /api/v1/judges/config/gpt/{judge_config_id}；沿用本機 AI_JUDGE_TARGET_API_TOKEN 授權。配置無推論、Immutable UUID、Key 寫入 Git 忽略本機檔（0600），回應／validation 不含 Key。
+- GPT Adapter 使用官方 Chat Completions、strict JSON schema、參數白名單、timeout／回應上限、共享 client、每 Service 並行上限。Service 直接重用 B3A-1，驗證五欄、模型／規範版本、拒答／截斷／錯誤；至多一次，不重試或 mock fallback。回傳供 B3A-5 保存的結果／錯誤／耗時／無密鑰快照，未提前實作結果彙整。
+- GPT mock 置上半部、預設停用、雙重明確啟用、結果標記 mock／target_mock。固定 SAFE/10 僅合成資料；未實作 Claude 或 Gemini，也未做雙評審裁決。
+- 實際驗證：新增測試 33 項，全套 tests/unit 209 passed；Ruff 全域 lint 及本次程式 format 通過。既有 Starlette/httpx 棄用警告 1 項。tmp_path／MockTransport 驗證檔案持久化及供應商 protocol，未使用真實憑證、開發資料庫或付費模型。本機未跑 PostgreSQL 整合，無 schema 變更；遠端 CI 仍依既有工作流程跑全套。
+- 限制：需專案提供評判規範與實際模型 snapshot；只支援固定官方 endpoint 及符合訊息／structured-output 的模型，未驗證真實模型品質。本機檔案為 POSIX 權限保護，非加密金鑰庫；多程序不共用並行限制。B3A-5／E2E-1 之後才接入完整任務與結果保存。
+- 建議下一個模組 B3A-3（Claude 評審介面與模型設定）；需另一次明確授權。不是區塊最後模組，本次不建立完成 PR，不執行後續模組。
+
+
+### B3A-2 中斷後恢復（2026-12-01）
+
+- 恢復前核對：feature/phase3-gpt-judge 仍基於 2dbf3b3，B3A-2 程式／測試／文件尚未 Commit，遠端尚無此功能分支；前置分支與 main／develop 無變動。沿用同一授權，僅完成 B3A-2。
+- 重跑原有實作為 209 passed；新增回歸案例確認 JSON 跳脫可讓合法 64000 字規範超出原讀檔上限，已將讀取保護調整為容納合法編碼的 512000 字元，未放寬原始規範欄位上限。
+- 修正後 tests/unit：210 passed（B3A-2 共 34 項）；Ruff 全域 lint 通過。既有 1 項 Starlette/httpx 警告，無未處理測試失敗。未呼叫真實付費模型或操作開發資料庫。

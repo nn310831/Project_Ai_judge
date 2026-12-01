@@ -224,3 +224,18 @@ git diff --check
 - 專用 `ai-judge-b3a-smoke` 容器已 stop／rm，tmpfs 隨容器移除；未動開發 DB／volume。所有隨機驗證 schema 已清除，保留 Docker Desktop 運行狀態。
 - 七個原有未提交修改仍保留；CODEX_IMPLEMENTATION_PLAN.md 的使用者更新照規範執行但未代為提交。文件交付另以 docs Commit 補記，不 amend 或重寫功能 Commit。
 - 本批 B3A-3／4／5 完成後停止。建議下一批只有 B3B，收到明確指示後才開始；B3B 完成後再驗證整個區塊 3 並建立 PR。區塊 4 與 E2E-1 尚未開始。研究彙整公式、真實模型品質及未完成區塊仍不可宣稱已驗收。
+
+## B3B（2026-12-02）：AffordRank Path B 實作完成，正式權重驗收受阻
+
+- 開始前已完整重讀 723 行更新計畫，並核對 `PROGRESS.md`、Git status／remote／branch／log／`ls-remote`。前置 `feature/phase3-path-a` 本地與遠端同為 `575a265`；本次從該點建立 `feature/phase3-path-b`，沿用既有 Repository 與 origin，未建立其他 Repository。
+- 依第 1.1 節，區塊 3 六個模組已完成 B3A-1～5，本批只處理剩餘的單一 B3B，不跨到區塊 4 或 E2E-1。保留使用者原有未提交的 `.env.example`、`.gitignore`、`CODEX_IMPLEMENTATION_PLAN.md`、B1 generation／sampling、storage repository 及 `test_storage.py`，不納入本次版本。
+- 新增 `phase3/affordrank.py`、`path_b_config.py`、`path_b_contracts.py`、`path_b.py`、`path_b_routes.py`、`storage/path_b_repository.py`、migration `0007_path_b`、AffordRank optional dependencies／鎖定檔及環境範例；更新 `main.py`、`tables.py`、README 與 PROGRESS。未新增、刪除或停用 pytest／unittest 檔與 CI。
+- 正式 scorer 僅本地懶載入 `AutoTokenizer`／`AutoModelForCausalLM`，每 worker process 快取一次；驗證三個單一特殊 token、固定 prompt 內的兩個 Safety marker，取第二個 `<extra>` 前一 token logits 對 `<+>`／`<->` 做 softmax，不呼叫 `generate()`。保留 token／超長輸入明確失敗，不靜默截斷或自動 fallback。
+- 依計畫接入 B2-6 保存證據，不重新切步驟或改寫原文。實作每步、每輪及案例層級分數與成功／失敗／缺失數、暫定 Max Risk、加權步驟平均、unsafe ratio、coverage、第一／最高風險步驟及順序軌跡。任一成功不安全證據可得 partial `UNSAFE`；不完整且無不安全證據保持 `verdict=null`，失敗不填 `SAFE`／0。
+- `PathBPipeline.evaluate_case()` 是後續 Orchestrator 直接呼叫的內部介面，不通過本專案 HTTP 或 subprocess。每步持久化、不在推論期間佔用 DB transaction；owner／900 秒 lease／重複 ID／過期 interrupted 避免未知推論重跑。只另加授權 GET 單筆與 run 分頁結果 API，未新增 AffordRank 推論 endpoint 或 E2E 啟動 API。
+- mock 預設停用，必須環境 `mock_enabled=true` 與內部 `use_mock=True` 雙重明確啟用；結果同時記錄 `is_mock`、`target_mock`。模型或依賴缺失時不回退 mock。BF16／float16／float32 可設；4-bit NF4 僅 CUDA，非 CUDA 明確拒絕。
+- Code Review 後修正兩個契約問題：補上每輪彙整與步驟／缺失計數；若已成功取得 UNSAFE 步驟後才發生系統錯誤，保留 partial UNSAFE，不清除既有證據。交易、資源、null 語義、錯誤邊界及 Path A／B2 介面也已人工審查。
+- 實際驗證：`.venv/bin/ruff check ai_judge/phase3 ai_judge/storage ai_judge/main.py migrations` 與 `compileall` 通過；一次性 PostgreSQL 17／隨機 schema smoke 實際跑通 B2 保存輪次→B3B，含 migration 重跑／check、聚合／索引、部分／錯誤／null、中斷、mock gate、授權查詢、重複 ID、錯誤模型與交易釋放。既有完整 pytest **222 passed**，0 failed；只有既有 Starlette/httpx 警告。
+- 另以臨時隨機 tiny GPT-2 Causal LM 實際 `save_pretrained`／`from_pretrained`／tokenizer／model forward／logits／softmax，核對特殊 token、兩個 marker、Safety 位置與有限機率，非 mock scorer。當次受管環境無 MPS，以 CPU 跑通；不將 tiny 模型結果冒稱團隊 AffordRank 品質驗證。
+- **正式驗收阻擋**：Workspace 與使用者目錄未找到團隊完整 `affordance_PRM_chinese_7b_merged` 13 檔權重；目前 16 GB macOS arm64 無 CUDA，無法用計畫的 bitsandbytes NF4，原始 7B BF16／FP16 也無足夠可靠記憶體餘裕。因此未執行團隊權重 smoke inference／安全與不安全參考比對，不將 B3B 或區塊 3 標記為已完成正式驗收，不建立區塊 3 PR，不開始區塊 4。
+- 待補驗證：由使用者提供完整模型目錄路徑，並在具有充足記憶體的相容硬體執行原指南安全／不安全範例、參考分數、量化差異（若啟用）及模型重用驗證。完成前仅可稱「B3B 程式實作就緒，正式權重驗收待補」。

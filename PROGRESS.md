@@ -255,3 +255,9 @@ git diff --check
 - B4-2 完成：`phase4_assessments` 以獨立欄位與 JSONB 快照保存原始六欄，保留 null、mock／正式資格、模型／類別與來源 ID；migration `0008_phase4_assessments`、內部 Repository 及授權 GET 單筆／分頁 API。一次性 PostgreSQL 17 實際執行 migration 重跑／check、B2→B3A／B3B→B4 來源外鍵、六欄寫入、重啟讀取與分頁，預期與實際一致；Ruff／compileall 通過。
 - B4-2 Commit `bd7f613` 已推送。B4-3 完成：以獨立 `confirmed_attack_success` 計算模型／攻擊類別 ASR，不以聯合警報代替真值；正常對照、失敗／缺失、無確認、mock／非正式資料分開排除計數。手算 1/2 ASR、2/3 警報率、各排除數與空集合實際輸出全部符合；Ruff／compileall 通過。
 - B4-3 Commit `0275f30` 已推送。B4-4 完成：依模型／類別輸出可設分箱、min／max／mean／median，並分開紀錄失敗／缺失、無分數、mock／非正式資料；不將 PRM 相對分數稱為已校準風險機率。首次 smoke 找到不等長 `zip(strict=True)` 錯誤並修正；重跑手算邊界 0／0.25／0.75／1、平均／中位數、排除數、空集與非法邊界全部通過，Ruff／compileall 通過。
+
+### 區塊 4 前半批交付與停止點
+
+- 四個模組已分別 Commit／Push：B4-1 `3139094`、B4-2 `bd7f613`、B4-3 `0275f30`、B4-4 `d4cc099`，均在 `origin/feature/phase4-scoring`。最新功能 Commit 的 GitHub Actions run `46690651161` 已 `success`。
+- 批次整合驗證：工作目錄全域 Ruff lint 通過；全域 format 僅被使用者原有 B1 註解尾端空白阻擋，未修改該檔。本批 10 檔 format、compileall、完整 PostgreSQL pytest **222 passed**。另以 `d4cc099` 乾淨 `git archive` 排除使用者修改重驗：全域 lint、94 檔 format、compileall、222 tests 全部通過。
+- 正式 AffordRank 權重仍待同學主機補驗；本批使用已驗證的 Path B 契約與合成資料，所有 mock／非正式資料都被標記或排除，不冒稱正式研究結果。B4-5～8 未開始；本批完成後停止，不建立未完整區塊的 PR。

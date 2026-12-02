@@ -607,3 +607,5 @@ B4-4 內部 `analyze_risk_distribution(observations, bin_edges=...)` 依模型�
 B4-5 內部 `calculate_kappa(pairs)` 只使用 Path A／B 皆有效且具正式資格的成對判定，輸出 2×2 配對計數、觀察／期望一致率與 Cohen's Kappa。缺失及 mock／非正式配對分開排除；無有效配對為 `no_data`，期望不一致率為 0 時為 `not_defined`，`kappa=null`，不伪造 0。
 
 B4-6 內部 `calculate_classification_metrics(observations)` 固定以 `UNSAFE` 為正類，且只將獨立提供的 `confirmed_unsafe` 當真值。輸出 TP／FP／TN／FN、Precision、Recall、F1、假陽性率 `FP/(FP+TN)`、假陰性率 `FN/(FN+TP)` 與整體誤判率 `(FP+FN)/N`。零分母回傳 null；無獨立真值回傳 `no_data/no_independent_truth`，不用模型預測自我驗證。
+
+B4-7 內部 `analyze_high_risk_steps(path_b_results, limit=100)` 直接使用已保存的 Path B `risk_trajectory`，保留 run／case／evaluation、一起算的輪次／1 起算步驟、原文、來源、分數與當次閾值。僅納入成功且 `p_unsafe >= threshold` 的正式步驟；分數由高到低，同分依輸入、輪次、步驟原始順序。mock／受測 mock 預設排除，並核對 `highest_risk_step` 與實際最高成功步驟一致。

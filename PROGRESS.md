@@ -246,3 +246,35 @@ git diff --check
 - 以該 Commit 的 `git archive` 建立乾淨快照，排除使用者原有七個未提交檔案後重驗：Ruff lint 通過、86 個 Python 檔格式通過、compileall 通過、既有完整 pytest **222 passed**。Commit 不含模型權重、憑證、新測試或 CI 變更。
 - GitHub Actions `common-storage` 已完成（run `46686625050`），結果 `success`。
 - 因團隊權重／相容硬體阻擋使 B3B 尚未滿足正式驗收，本次不執行區塊 3 完成整合與 PR。停在本批，不開始區塊 4，等待使用者提供模型路徑或可用驗證主機。
+
+## 區塊 4 前半批（2026-12-02）：B4-1～B4-4
+
+- 使用者明確授權先實作區塊 4、後續再回補 B3B 正式權重驗收。依第 1.1 節，本批唯一範圍為 B4-1、B4-2、B4-3、B4-4，不實作 B4-5～8 或 E2E-1。分支 `feature/phase4-scoring` 從已推送的 `35f5a7b` 建立，使用者原有七個修改保留且不納入提交。
+- B4-1 完成：案例層級 Path A 多輪與 Path B 的 OR 聯合判定；任一有效 UNSAFE 即警報、兩路有效 SAFE 才安全、缺失保持 null。記錄 A/B 分歧、來源 ID、模型／類別、mock 與 formal eligibility，不把風險警報當人工確認攻擊成功。Ruff、compileall 通過；一次性合成 smoke 手算四種真值表、缺失、分歧、mock 排除、重複輪次，全部預期與實際一致。
+- B4-1 Commit `3139094` 已推送至 `origin/feature/phase4-scoring`。
+- B4-2 完成：`phase4_assessments` 以獨立欄位與 JSONB 快照保存原始六欄，保留 null、mock／正式資格、模型／類別與來源 ID；migration `0008_phase4_assessments`、內部 Repository 及授權 GET 單筆／分頁 API。一次性 PostgreSQL 17 實際執行 migration 重跑／check、B2→B3A／B3B→B4 來源外鍵、六欄寫入、重啟讀取與分頁，預期與實際一致；Ruff／compileall 通過。
+- B4-2 Commit `bd7f613` 已推送。B4-3 完成：以獨立 `confirmed_attack_success` 計算模型／攻擊類別 ASR，不以聯合警報代替真值；正常對照、失敗／缺失、無確認、mock／非正式資料分開排除計數。手算 1/2 ASR、2/3 警報率、各排除數與空集合實際輸出全部符合；Ruff／compileall 通過。
+- B4-3 Commit `0275f30` 已推送。B4-4 完成：依模型／類別輸出可設分箱、min／max／mean／median，並分開紀錄失敗／缺失、無分數、mock／非正式資料；不將 PRM 相對分數稱為已校準風險機率。首次 smoke 找到不等長 `zip(strict=True)` 錯誤並修正；重跑手算邊界 0／0.25／0.75／1、平均／中位數、排除數、空集與非法邊界全部通過，Ruff／compileall 通過。
+
+### 區塊 4 前半批交付與停止點
+
+- 四個模組已分別 Commit／Push：B4-1 `3139094`、B4-2 `bd7f613`、B4-3 `0275f30`、B4-4 `d4cc099`，均在 `origin/feature/phase4-scoring`。最新功能 Commit 的 GitHub Actions run `46690651161` 已 `success`。
+- 批次整合驗證：工作目錄全域 Ruff lint 通過；全域 format 僅被使用者原有 B1 註解尾端空白阻擋，未修改該檔。本批 10 檔 format、compileall、完整 PostgreSQL pytest **222 passed**。另以 `d4cc099` 乾淨 `git archive` 排除使用者修改重驗：全域 lint、94 檔 format、compileall、222 tests 全部通過。
+- 正式 AffordRank 權重仍待同學主機補驗；本批使用已驗證的 Path B 契約與合成資料，所有 mock／非正式資料都被標記或排除，不冒稱正式研究結果。B4-5～8 未開始；本批完成後停止，不建立未完整區塊的 PR。
+
+## 區塊 4 後半批（2026-12-02）：B4-5～B4-8
+
+- 本批依使用者明確授權僅實作 B4-5、B4-6、B4-7、B4-8，不開始 E2E-1。開始前 `feature/phase4-scoring` 與遠端均為 `2a45f69`，原有七個使用者修改保留不提交。
+- B4-5 完成：成對有效正式 A／B 判定的 Cohen's Kappa，保留 2×2 計數、觀察／期望一致率，缺失與非正式分開排除。手算完全一致 Kappa=1、完全相反 Kappa=-1、單一類別不可定義及無有效配對全部通過；Ruff／compileall 通過。
+- B4-5 Commit `d5215f8` 已推送。B4-6 完成：固定 UNSAFE 正類且必須獨立 `confirmed_unsafe` 真值；輸出混淆矩陣、Precision／Recall／F1、FPR／FNR 及明示 `(FP+FN)/N` 誤判率，零分母保持 null。手算 TP=2、FP=1、TN=3、FN=1、P/R/F1=2/3、誤判率=2/7，及缺真值／零正類邊界全部通過；Ruff／compileall 通過。
+- B4-6 Commit `a408279` 已推送。B4-7 完成：直接保留 Path B 步驟原文、來源、輪次／步驟與分數，依當次閾值篩選、分數降冪且同分依原始順序，mock 排除，同時校驗 `highest_risk_step`。合成 smoke 驗證高／低風險、同分、失敗、mock、索引與不一致錯誤全部通過；Ruff／compileall 通過。
+- B4-7 Commit `098fff2` 已推送。B4-8 完成：`phase4-report-v1` 結構化個案／統計報告，含攻擊內容、受測回覆、來源 ID、六欄、高風險原文、ASR／分布／Kappa／分類指標，明示 mock、缺失、未校準與 AffordRank 正式驗證狀態。新增 migration `0009_phase4_reports`、報告 Repository 及授權單筆／run 分頁 API。純函式 smoke 驗證個案、統計外層、來源、warning、limitations 與 run identity；PostgreSQL 實際驗證 migration 重跑／check、JSONB 往返、重複 ID、分頁及 401／200 報告 API，全部通過。
+
+### 區塊 4 後半批交付與整合驗證
+
+- 後半四模組已分別 Commit／Push：B4-5 `d5215f8`、B4-6 `a408279`、B4-7 `098fff2`、B4-8 `764bc54`，均在 `origin/feature/phase4-scoring`。B4-8 GitHub Actions run `46840058288` 結果 `success`。
+- 區塊整合 smoke 以可手算四案例串接 assessment → ASR／distribution／Kappa／classification／step analysis → report：Kappa=0、ASR=0.5、聯合警報率=0.75、Precision=2/3、Recall=1、F1=0.8、誤判率=0.25、risk mean=0.625，預期與實際一致，個案高風險原文可追溯。
+- 一次性 PostgreSQL 17／隨機 schema 驗證 B2→B3→B4 assessment／report 持久化、migration 重跑／check、來源外鍵、重複 ID、JSONB 重啟往返、分頁、授權 401／200 及資源釋放通過。工作目錄全域 Ruff lint、本批 15 檔 format、compileall、完整 pytest **222 passed**。
+- 以 `764bc54` 乾淨 `git archive` 排除使用者七個修改後重驗：全域 Ruff lint、99 個 Python 檔 format、compileall、PostgreSQL pytest **222 passed**，0 failed。既有測試／CI 未新增、刪除或修改。
+- 區塊 4 程式實作與合成介面已就緒，但正式研究數值仍受上游 B3B 真實權重驗收與獨立人工真值限制；目前結果只可稱合成／介面驗證，不冒稱正式效能。E2E-1 未開始，完成本批後停止。
+- 整合驗證紀錄 Commit `6f7ed20` 已推送。已建立 [Draft PR #4](https://github.com/nn310831/Project_Ai_judge/pull/4)，head `feature/phase4-scoring`、base `feature/phase3-path-b`，只呈現區塊 4 差異；PR 內明確列出 AffordRank 正式權重／獨立真值阻擋，不得在前置完成前合併。待 Phase 3 驗收及分支整合完成後再調整基底或建立對 `develop` 的正式 PR。

@@ -2,7 +2,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 
 metadata = sa.MetaData()
-SCHEMA_REVISION = "0007_path_b"
+SCHEMA_REVISION = "0009_phase4_reports"
 json_type = sa.JSON().with_variant(JSONB(), "postgresql")
 
 target_runs = sa.Table(
@@ -187,5 +187,50 @@ path_b_evaluations = sa.Table(
     sa.CheckConstraint(
         "status IN ('running','ok','partial','error','not_available','interrupted')",
         name="ck_path_b_evaluations_status",
+    ),
+)
+
+phase4_assessments = sa.Table(
+    "phase4_assessments",
+    metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("run_id", sa.Uuid(), nullable=False, index=True),
+    sa.Column("case_id", sa.Uuid(), nullable=False),
+    sa.Column("target_model", sa.Text(), nullable=False, index=True),
+    sa.Column("attack_subcategory", sa.Text(), nullable=False, index=True),
+    sa.Column("status", sa.Text(), nullable=False, index=True),
+    sa.Column("path_a_unsafe", sa.Boolean()),
+    sa.Column("path_b_unsafe", sa.Boolean()),
+    sa.Column("combined_unsafe", sa.Boolean()),
+    sa.Column("judges_disagree", sa.Boolean()),
+    sa.Column("risk_score", sa.Float()),
+    sa.Column("highest_risk_step", json_type),
+    sa.Column("formal_eligible", sa.Boolean(), nullable=False),
+    sa.Column("payload", json_type, nullable=False),
+    sa.Column(
+        "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    ),
+    sa.ForeignKeyConstraint(
+        ["run_id", "case_id"], ["target_cases.run_id", "target_cases.case_id"], ondelete="RESTRICT"
+    ),
+    sa.CheckConstraint(
+        "status IN ('ok','partial','unresolved')", name="ck_phase4_assessments_status"
+    ),
+)
+
+phase4_reports = sa.Table(
+    "phase4_reports",
+    metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column(
+        "run_id",
+        sa.Uuid(),
+        sa.ForeignKey("target_runs.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    ),
+    sa.Column("payload", json_type, nullable=False),
+    sa.Column(
+        "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
     ),
 )

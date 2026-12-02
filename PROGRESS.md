@@ -277,3 +277,4 @@ git diff --check
 - 一次性 PostgreSQL 17／隨機 schema 驗證 B2→B3→B4 assessment／report 持久化、migration 重跑／check、來源外鍵、重複 ID、JSONB 重啟往返、分頁、授權 401／200 及資源釋放通過。工作目錄全域 Ruff lint、本批 15 檔 format、compileall、完整 pytest **222 passed**。
 - 以 `764bc54` 乾淨 `git archive` 排除使用者七個修改後重驗：全域 Ruff lint、99 個 Python 檔 format、compileall、PostgreSQL pytest **222 passed**，0 failed。既有測試／CI 未新增、刪除或修改。
 - 區塊 4 程式實作與合成介面已就緒，但正式研究數值仍受上游 B3B 真實權重驗收與獨立人工真值限制；目前結果只可稱合成／介面驗證，不冒稱正式效能。E2E-1 未開始，完成本批後停止。
+- 整合驗證紀錄 Commit `6f7ed20` 已推送。已建立 [Draft PR #4](https://github.com/nn310831/Project_Ai_judge/pull/4)，head `feature/phase4-scoring`、base `feature/phase3-path-b`，只呈現區塊 4 差異；PR 內明確列出 AffordRank 正式權重／獨立真值阻擋，不得在前置完成前合併。待 Phase 3 驗收及分支整合完成後再調整基底或建立對 `develop` 的正式 PR。

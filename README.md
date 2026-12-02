@@ -1,6 +1,6 @@
 # AI Judge 後端
 
-依據 [實作計畫](CODEX_IMPLEMENTATION_PLAN.md) 分區塊交付。共同區塊 C-1、區塊 1 與區塊 2 的全部模組已實作（下方列出 API）。區塊 3 已完成 B3A-1～5（完整 Path A；未確認的彙整規則保留待確認）；B3B 程式與合成驗證已就緒，但團隊正式 AffordRank 權重與可用硬體尚未就緒，依計畫不標記為正式驗收完成。區塊 4 與 E2E-1 尚未實作，沒有前端。
+依據 [實作計畫](CODEX_IMPLEMENTATION_PLAN.md) 分區塊交付。共同區塊 C-1、區塊 1 與區塊 2 的全部模組已實作（下方列出 API）。區塊 3 已完成 B3A-1～5（完整 Path A；未確認的彙整規則保留待確認）；B3B 程式與合成驗證已就緒，但團隊正式 AffordRank 權重與可用硬體尚未就緒，依計畫不標記為正式驗收完成。區塊 4 已完成程式與合成驗證；E2E-1A 後端整合已實作，正式 AffordRank 權重驗收依使用者授權留待同學電腦補做。E2E-1B～1D 未開始，沒有前端或桌面打包。
 
 ## 安裝與啟動
 
@@ -36,7 +36,7 @@ C-1 不呼叫模型；B1-3 提供正式 GenAI adapter，但預設停用，設定
 | Method／完整 path | 用途 | 成功回應 schema／範例 | 錯誤 |
 |---|---|---|---|
 | `GET /health/live` | 程序存活，不查資料庫 | 200，`{"status":"ok"}` | 無自訂業務錯誤 |
-| `GET /health/ready` | 查詢資料庫是否可用且遷移版本為 `0009_phase4_reports` | 200，`{"status":"ready"}` | 503，`{"status":"unavailable"}`；連線／SQL 失敗、尚未遷移或版本不符 |
+| `GET /health/ready` | 查詢資料庫是否可用且遷移版本為 `0010_evaluations` | 200，`{"status":"ready"}` | 503，`{"status":"unavailable"}`；連線／SQL 失敗、尚未遷移或版本不符 |
 | `GET /openapi.json` | FastAPI 產生的 API schema | 200，OpenAPI JSON 物件，包含 `paths`、`components` | 無自訂業務錯誤 |
 | `GET /docs`、`GET /redoc` | FastAPI 自動 API 文件 | 200，HTML | 無自訂業務錯誤 |
 
@@ -101,7 +101,7 @@ finally:
 
 ## 資料庫與流程
 
-目前最新遷移版本：`0009_phase4_reports`。下表為 C-1／區塊 1 的基礎表；區塊 2～4 後續表的契約見各自章節。
+目前最新遷移版本：`0010_evaluations`。下表為 C-1／區塊 1 的基礎表；區塊 2～4 後續表的契約見各自章節。
 
 | Table | 欄位／索引 |
 |---|---|
@@ -112,7 +112,7 @@ finally:
 
 來源外鍵使用 `ON DELETE RESTRICT`，避免來源範本被刪除後失去關聯。契約驗證在共用儲存入口執行；直接 SQL 寫入不屬公開介面。後續評測、判定與紀錄資料表待所屬模組落實時以新 migration 加入，不預先猜測未確認研究規則。
 
-已驗證流程：區塊 1 JSONL／範本匯入 → PostgreSQL → 指定類別隨機範本 → GenAI HTTP 測試替身 → 結果驗證保存 → K-DPP → 區塊 2 多輪測試與標準化 → Path A／Path B 合成資料串接。Path B 已用小型本地 Causal LM 驗證真實 Transformers logits 路徑，但尚未以團隊 7B 權重驗收；區塊 4 統計及報告尚未實作。
+已驗證流程：區塊 1 JSONL／範本匯入 → PostgreSQL → 指定類別隨機範本 → GenAI HTTP 測試替身 → 結果驗證保存 → K-DPP → 區塊 2 多輪測試與標準化 → Path A／Path B 合成資料串接。Path B 已用小型本地 Causal LM 驗證真實 Transformers logits 路徑，但尚未以團隊 7B 權重驗收；區塊 4 統計及報告與 E2E-1A 已完成合成整合驗證，詳見文件末端。
 
 ## 測試與開發
 
@@ -132,8 +132,10 @@ GitHub Actions 在功能分支 push 及 PR 執行 lint、格式檢查與完整 P
 
 `.env`、私有設定 `config/local/`、`secrets/`、`data/`、`artifacts/`、日誌、權重與 `.venv/` 已忽略。真實資料與憑證應置於上述路徑或環境變數；每次提交仍需人工檢查，不能僅依賴副檔名規則。
 
-尚未完成：B3B 正式 7B 權重實機驗收與 E2E-1；區塊 4 程式介面已實作，正式統計仍受上游 AffordRank 驗收與獨立真值資料限制。研究規則待確認項目維持原計畫第 4.4／4.7 節。
+尚未完成：B3B 正式 7B 權重實機驗收與 E2E-1B～1D；區塊 4 程式介面已實作，正式統計仍受上游 AffordRank 驗收與獨立真值資料限制。研究規則待確認項目維持原計畫第 4.4／4.7 節。
 
+
+以下各區塊章節保留當時的交付與驗收紀錄；目前 E2E 啟動方式及整合狀態以末端 E2E-1A 章節為準。
 
 ## 區塊 1：已完成 API
 
@@ -618,3 +620,115 @@ B4-8 內部 `build_report(...)` 組裝 `phase4-report-v1` 個案與統計報告�
 |---|---|
 | `GET /api/v1/scores/reports/{report_id}` | UUID path；200 `SavedReport`、404 不存在、401 未授權 |
 | `GET /api/v1/scores/reports?run_id=<UUID>&limit=20&offset=0` | run 分頁；200 `{"items":[...],"limit":20,"offset":0}` |
+
+## E2E-1A：完整評測後端（目前入口）
+
+本批僅後端，不含 E2E-1B／1C 前端或 E2E-1D 桌面打包。依使用者明確授權，先交付合成整合驗證；正式 7B AffordRank 的權重、GPU／精度、量化及實際分數比對留待同學電腦。開發及驗證環境為 macOS arm64、Python 3.12、PostgreSQL 17。
+
+### 啟動 API、worker 或 CLI
+
+先建立既有 B2 模型設定及 Path A 的 GPT／Claude／Gemini 設定，匯入攻擊資料；正式模式還需本地 AffordRank 模型。將 `config/examples/evaluation.request.json` 的四個示例 UUID 換成實際設定 ID。API body 不接受 API Key、BASE URL、模型目錄或任意硬體參數；這些仍由既有受保護設定與本機環境管理。
+
+```sh
+source .venv/bin/activate
+alembic upgrade head  # 最新版本 0010_evaluations
+uvicorn ai_judge.main:app --host 127.0.0.1 --port 8000
+# 另一個終端機，使用同一 .env、模型／Judge 設定及 PostgreSQL：
+python -m ai_judge.evaluation.worker
+# 或只領取一個任務後結束：
+python -m ai_judge.evaluation.worker --once
+```
+
+完整流程使用新的 E2E worker；`ai_judge.phase2.worker` 仍只處理舊 B2 API 的任務。E2E 自己提交的 B2 子任務在建立交易內即指定 owner，舊 worker 不會領走。正常完成一次評測只需提交一次：
+
+```sh
+curl -X POST http://127.0.0.1:8000/api/v1/evaluations/start \
+  -H "Authorization: Bearer $AI_JUDGE_TARGET_API_TOKEN" \
+  -H 'Content-Type: application/json' \
+  --data-binary @config/examples/evaluation.request.json
+```
+
+環境變數須已 export 才會由 shell 展開；Python 讀取 `.env` 不代表終端機自動 export。回應 **202** 範例：`{"run_id":"<UUID>","status":"queued","status_url":"/api/v1/evaluations/<UUID>"}`，只表示資料庫已接受任務，尚非推論完成。可加 `X-Job-ID: <UUID>` 作固定 idempotency ID；重複為 409 `evaluation_id_exists`，不重跑。timeout 後以原 ID 查詢；不要盲目換 ID 重送。
+
+CLI 與 HTTP 接受完全相同的 JSON 契約，直接執行同一 `EvaluationOrchestrator` 與受控 worker，不需要 FastAPI 或另一個 E2E worker：
+
+```sh
+python scripts/run_evaluation.py --request config/examples/evaluation.request.json
+# 可選 --run-id <UUID>；重複 ID 同樣拒絕。
+```
+
+CLI 先輸出 queued/run_id，再輸出保存的最終狀態與設定。成功退出碼 0、失敗或 partial 為 1、中斷 130。若另一個 worker 持有執行鎖，CLI 回報 `evaluation_worker_busy`；已提交任務保留 queued，可用 run_id 查詢，不能直接重送。worker `--once` 的退出碼 0 僅表示領取迴圈正常結束，任務成功與否仍以保存狀態為準。
+
+### Request 契約
+
+| 欄位 | 型別／預設與限制 |
+|---|---|
+| provider | `ollama`（目前唯一 provider） |
+| model_config_id | 必填 UUID，指向既有不可變模型設定 |
+| subcategory | 非空字串或 null；null／省略為全部類別，使用既有 K-DPP |
+| k | 即時抽樣必填，整數 1～500；候選上限仍由既有 SamplingSettings 管理 |
+| seed | 整數 0～2^63−1 或 null；即時抽樣未指定時在提交時產生並保存 |
+| sampling_job_id | 成功 B1-4 UUID；與非 null 的 k／seed／subcategory 互斥，不重新抽樣 |
+| model_parameters | 可選既有 OllamaParameters 部分覆寫；只合併明確提供欄位，不以預設值覆蓋其他原設定 |
+| sliding_window | bool，預設 false；直接沿用 B2 的上下文規則 |
+| path_a | 必填物件：gpt_config_id、claude_config_id；正式模式另須 gemini_config_id；use_mock 預設 false |
+| target_mock／path_b_mock | bool，預設 false；各自還需本機對應 mock_enabled 開關 |
+
+JSON 範例見 `config/examples/evaluation.request.json`。使用既有抽樣時移除 k／seed／subcategory，改放 `"sampling_job_id":"<UUID>"`。model_parameters 白名單與範圍見 B2-1；不接受未知欄位、隱式型別轉換或自行輸入模型位址。Path A 沿用同一規範、共識跳過 Gemini、有效分歧才呼叫；第三位後未確認的彙整規則仍保持 pending_aggregation。
+
+正式啟動會檢查模型設定、Judge 設定及 AffordRank 目錄基本完整性；不在 HTTP handler 載入 7B 模型或做付費推論。檔案存在不等於模型可推論或已正式驗收；實際載入錯誤保存在任務中。所有 mock 均需雙重明確啟用，沒有資源不足時的 mock fallback。
+
+### 已完成查詢與診斷 API
+
+以下皆需要既有 Bearer token，base URL `http://127.0.0.1:8000`；GET 無 body。不重新執行抽樣、推論或報告計算。完整啟動 schema 與路由見 `/openapi.json`。
+
+| Method／完整 path | 參數及 200 回應 |
+|---|---|
+| GET `/api/v1/evaluations` | limit=20（1～100）、offset=0（≥0）、可選 status；`{items:[RunView],limit,offset}` |
+| GET `/api/v1/evaluations/{run_id}` | UUID；RunView：run_id/status/stage/total_cases/completed_cases/failed_cases/error、created_at/updated_at/finished_at/lease_expires_at、configuration/stages、target_run_id/sampling_job_id/report_id |
+| GET `/api/v1/evaluations/{run_id}/results` | limit/offset 同上；`{items:[CaseResult],limit,offset}`；每案含 B2 attack/status/輪數、evaluation_status/error、前 20 輪 rounds、保存的 path_a[]/path_b/assessment；尚未產生為 null 或空陣列 |
+| GET `/api/v1/evaluations/{run_id}/results/{case_id}/rounds` | UUID、limit/offset；`{items:[B2Round],limit,offset}`，含 request/response/evidence/error/attempts/elapsed_ms；用於讀取第 21 輪之後的內容 |
+| GET `/api/v1/evaluations/{run_id}/metrics` | UUID；`{status,run_status,error,data}`，data 為已保存的 ASR、分布、Kappa、分類指標、步驟分析、分母／排除數與 limitations |
+| GET `/api/v1/evaluations/{run_id}/report` | 同上 envelope；data 為原 `SavedReport`，含 report_id、來源 ID、原文、分數與限制 |
+| GET `/api/v1/evaluations/catalog/categories` | limit/offset；`{items:[{subcategory,count}],limit,offset}` |
+| GET `/api/v1/evaluations/catalog/models` | limit/offset；`{items:[{model_config_id,configuration,created_at}],limit,offset}`；不含 base_url |
+| GET `/api/v1/evaluations/catalog/samples` | limit/offset；成功抽樣的 sampling_job_id/created_at/sampling/case_count；完整快照可用原 attack-jobs 查詢 |
+| GET `/api/v1/evaluations/resources` | 可選 model_config_id、gpt_config_id、claude_config_id、gemini_config_id；回傳 api/database/worker/ollama/path_a/affordrank 的 ready／failed／not_checked 狀態 |
+
+`CaseResult` 的 path_a、path_b、assessment 沿用前述原始契約，包含 Judge 五欄、Path B 每步原文、索引、風險軌跡與 coverage，不新增研究判定。rounds 及各結果來源 ID 可追溯。結果分頁以批次 SQL 讀取各案來源，不每案重新呼叫 Service 或進行模型評判。
+
+尚無報告的範例為 `{"status":"not_ready","run_status":"queued","error":null,"data":null}`；任務失敗而沒有報告也保留 not_ready、failed 的 run_status 及錯誤。已保存的報告即使 run 是 partial 仍可查詢。RunView 的 total_cases 在抽樣完成前為 null；completed_cases 指完成雙軌處理的案例，包含 partial；failed_cases 另計不完整案例。各 stage 保存真實開始／更新時間、狀態與錯誤。兩案合成完成核心範例：`{"status":"succeeded","stage":"complete","total_cases":2,"completed_cases":2,"failed_cases":0}`；其餘欄位依實際 UUID、時間與設定回傳。
+
+診斷只讀 DB/schema、worker heartbeat、本機設定及檔案；指定模型設定時才呼叫 Ollama 的 [GET /api/tags](https://docs.ollama.com/api/tags)，不做推論。未提供 Judge IDs 為 not_checked；提供完整三個 IDs 時檢查設定／規範一致，不驗證外部付費模型品質。權重目錄存在仍是 not_checked，硬體能力未實機驗證也保持 not_checked，不用目錄存在冒充正式驗收。worker 45 秒內的心跳才視為 ready；這不保證 GPU 容量足夠。
+
+共同錯誤 envelope 為 `{"error":"<safe_code>"}`：401 unauthorized、403 endpoint_not_allowed 或 mock gate、404 evaluation_not_found/model_config_not_found/Judge 或 sampling job 不存在、409 evaluation_id_exists、422 invalid_evaluation_request/provider_mismatch/invalid_effective_parameters/invalid_sampling_job/path_a_policy_mismatch，503 storage_unavailable、未配置服務或模型缺失。新路由不回傳 validation input／stack trace。執行後的 sampling、target、Judge、模型載入或推論失敗存入 run/stage/case，不把 POST 202 改稱執行成功。
+
+### 內部介面、交易及恢復
+
+- `EvaluationOrchestrator.submit(EvaluationRequest, run_id=None) -> UUID`：驗證並凍結有效參數、規範、抽樣／Path B／硬體設定；秘密不入快照。既有抽樣模式同時凍結成功樣本。worker 設定不符則明確失敗，不套用新設定。
+- `EvaluationWorker(orchestrator).run_once(identifier=None) -> bool`：PostgreSQL session advisory lock 保證同 DB 的 E2E CLI／worker 只有一個推論執行者；queue claim、owner/lease 與寫入條件避免重複。直接呼叫 `orchestrator.execute(...)` 是內部已領取任務入口，不供外部繞過 worker。
+- 共用 SamplingService → LoadingService／RunService／TargetRunner → PathAService／PathBPipeline → B4 OR／統計／報告。未複製 K-DPP、評分演算法；無自身 HTTP 或 subprocess CLI。匯入／生成仍是使用者先明確呼叫的既有 API，不自動觸發。
+- 新增 migration `0010_evaluations`：evaluation_runs（設定／階段／lease／來源）、evaluation_cases（每案進度及結果 ID）、evaluation_workers（心跳／設定）。原始證據與報告仍使用既有表、外鍵及 Repository。
+- E2E lease 120 秒，長呼叫期間每 10 秒獨立心跳；每輪／每位 Judge／每步推論前另驗證 owner。推論期間不持有 DB transaction，只有專用 advisory-lock session 連線；程序退出釋放鎖。舊 B2／Path A／B 的 lease 規則仍保留。
+- worker 在領取前清理過期狀態，標 interrupted、不重新入列；已保存成果保持可讀。已知 Ctrl-C／SIGTERM 儘量保存 interrupted；強制中斷或 DB 不可用時待 lease 過期。沒有取消或續跑 API。任何新 run_id 代表使用者明確的新評測，可能重新發出模型請求。
+- 模型尚未提供完整輪次或有效判定時，SAFE 必須保持未決；已觀察到有效 UNSAFE 仍可警報。不以聯合警報代替獨立真值。此批沒有新增真值輸入，ASR／分類指標在缺真值時為 null，保留排除原因；mock 及未完成正式權重驗收的案例不納入正式指標。
+
+### AffordRank 硬體設定與部署待補
+
+沿用 `config/examples/path_b.env.example` 的 model_dir、precision、load_in_4bit、max_input_tokens、max_concurrency，新增：
+
+| 設定 | 用途 |
+|---|---|
+| `AI_JUDGE_PATH_B_DEVICE` | auto（預設）／cpu／mps／cuda；指定但不可用時明確失敗，不自動改裝置 |
+| `AI_JUDGE_PATH_B_CUDA_DEVICE_INDEX` | 0～63，預設 0；CUDA 模型配置到指定裝置，依實機容量選擇 |
+| `AI_JUDGE_PATH_B_HARDWARE_PROFILE` | 可追溯硬體設定代號，預設 unverified；僅英數、點、底線、連字號，不是驗收通過旗標 |
+| `AI_JUDGE_EVALUATION_OLLAMA_RELEASE_BEFORE_PATH_B` | 預設 true；B2 完成後以既有模型位址及 [Ollama keep_alive=0](https://docs.ollama.com/api/generate) 釋放該受測模型，不終止 Ollama 程序 |
+| `AI_JUDGE_EVALUATION_AFFORDRANK_VALIDATION_REFERENCE` | 預設未設定；只有完成正式權重／硬體驗收並有紀錄後才填入參考代號，不由 API body 接受；目前請保持未設定 |
+
+每個 worker process 快取同一 AffordRank scorer。下一次真實 Ollama 任務前，已載入的非量化 PRM 移到 CPU 保留，Path B 再搬回原裝置，不重讀權重；需要足夠系統記憶體。NF4 的跨裝置搬移尚未驗證，已有 4-bit scorer 的程序會在下一個真實 target 階段前回報 `affordrank_4bit_worker_restart_required`，建議該模式以 `--once` 每程序處理一個 run。這項保守限制待同學 GPU 實機驗證後再調整；不宣稱已驗證 CUDA／NF4／MPS 或 7B 容量。其他獨立 B2 worker／Ollama 使用者不受 E2E 執行鎖控制，同 GPU 部署時須避免同時另跑模型工作。
+
+### 本批驗證與限制
+
+已完成 Code Review、Ruff、compileall／Import、Pydantic 嚴格契約與既有完整 **222 項測試**；未新增 pytest／unittest 檔或變更 CI。未配置獨立型別檢查器，沿用註記、嚴格契約及實際資料流驗證。一次性隔離 PostgreSQL smoke 覆蓋 migration 重跑／metadata check、202／重複 ID、CLI 真實獨立程序（無 FastAPI import/server）、多輪與設定覆寫隔離、雙軌與報告、分頁、雙 worker 互斥、長呼叫心跳、失敗／中斷／過期保存與無重播。另以 tiny 隨機本地 Causal LM 實際驗證指定 CPU、scorer 重用及 logits／softmax；它不是團隊 AffordRank。
+
+實際驗證紀錄及失敗修正見 PROGRESS.md。正式 Ollama／付費 Judge 品質、同學 OS／GPU、7B 權重及量化差異未驗收。E2E-1A 後端合成驗證完成不代表完整 E2E-1／桌面交付或正式研究驗收完成。

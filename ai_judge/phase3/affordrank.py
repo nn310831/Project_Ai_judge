@@ -63,7 +63,19 @@ class AffordRankScorer:
             raise PathBError("affordrank_dependencies_missing", 503) from None
 
         self.torch = torch
-        self.device = self._device(torch)
+        self.device = self._device(torch) if settings.device == "auto" else settings.device
+        if self.device == "cuda" and (
+            not torch.cuda.is_available() or settings.cuda_device_index >= torch.cuda.device_count()
+        ):
+            raise PathBError("affordrank_device_unavailable", 503)
+        if self.device == "mps" and not (
+            getattr(torch.backends, "mps", None) and torch.backends.mps.is_available()
+        ):
+            raise PathBError("affordrank_device_unavailable", 503)
+        if self.device == "cuda" and settings.precision == "bf16":
+            with torch.cuda.device(settings.cuda_device_index):
+                if not torch.cuda.is_bf16_supported():
+                    raise PathBError("affordrank_precision_unavailable", 503)
         if self.device == "cpu" and settings.precision == "float16":
             raise PathBError("affordrank_precision_unavailable", 503)
         dtype = self._dtype(torch)
@@ -79,7 +91,7 @@ class AffordRankScorer:
                 from transformers import BitsAndBytesConfig
             except ImportError:
                 raise PathBError("affordrank_4bit_dependency_missing", 503) from None
-            kwargs["device_map"] = "auto"
+            kwargs["device_map"] = {"": settings.cuda_device_index}
             kwargs["quantization_config"] = BitsAndBytesConfig(
                 load_in_4bit=True,
                 bnb_4bit_quant_type="nf4",
@@ -87,7 +99,7 @@ class AffordRankScorer:
                 bnb_4bit_use_double_quant=True,
             )
         elif self.device == "cuda":
-            kwargs["device_map"] = "auto"
+            kwargs["device_map"] = {"": settings.cuda_device_index}
 
         try:
             self.tokenizer = AutoTokenizer.from_pretrained(
@@ -213,6 +225,7 @@ class ScorerProvider:
         self.factory = factory
         self._real: StepScorer | None = None
         self._lock = Lock()
+        self._parked = False
 
     def get(self, *, use_mock: bool) -> StepScorer:
         if type(use_mock) is not bool:
@@ -225,7 +238,47 @@ class ScorerProvider:
             with self._lock:
                 if self._real is None:
                     self._real = self.factory(self.settings)
+        if self._parked:
+            with self._lock:
+                if self._parked:
+                    device = self._real.device
+                    if device == "cuda":
+                        device = f"cuda:{self.settings.cuda_device_index}"
+                    try:
+                        self._real.model.to(device)
+                    except (RuntimeError, ValueError):
+                        raise PathBError("affordrank_device_restore_failed", 503) from None
+                    self._parked = False
         return self._real
+
+    @property
+    def is_loaded(self) -> bool:
+        return self._real is not None
+
+    def prepare_target(self):
+        """Park the cached full-precision model on CPU before the next Ollama run.
+
+        NF4 migration is not validated; require a fresh process instead of risking
+        competing allocations. The operator can choose --once for that configuration.
+        """
+        with self._lock:
+            if (
+                not isinstance(self._real, AffordRankScorer)
+                or self._real.device == "cpu"
+                or self._parked
+            ):
+                return
+            if self.settings.load_in_4bit:
+                raise PathBError("affordrank_4bit_worker_restart_required", 503)
+            try:
+                self._real.model.to("cpu")
+                if self._real.device == "cuda":
+                    self._real.torch.cuda.empty_cache()
+                else:
+                    self._real.torch.mps.empty_cache()
+                self._parked = True
+            except (RuntimeError, ValueError):
+                raise PathBError("affordrank_device_park_failed", 503) from None
 
     def environment(self) -> dict:
         return {"platform": platform.system(), "machine": platform.machine()}

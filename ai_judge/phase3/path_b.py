@@ -2,6 +2,7 @@
 
 import json
 import math
+from collections.abc import Callable
 from threading import BoundedSemaphore
 from uuid import UUID, uuid4
 
@@ -59,6 +60,7 @@ class PathBPipeline:
         *,
         evaluation_id: UUID,
         use_mock: bool = False,
+        before_call: Callable[[], None] | None = None,
     ) -> PathBResult:
         if not all(isinstance(value, UUID) for value in (run_id, case_id, evaluation_id)):
             raise PathBError("invalid_path_b_id")
@@ -67,12 +69,12 @@ class PathBPipeline:
         if not self.slots.acquire(blocking=False):
             raise PathBError("path_b_busy", 429)
         try:
-            return self._evaluate_case(run_id, case_id, evaluation_id, use_mock)
+            return self._evaluate_case(run_id, case_id, evaluation_id, use_mock, before_call)
         finally:
             self.slots.release()
 
     def _evaluate_case(
-        self, run_id: UUID, case_id: UUID, evaluation_id: UUID, use_mock: bool
+        self, run_id: UUID, case_id: UUID, evaluation_id: UUID, use_mock: bool, before_call
     ) -> PathBResult:
         source_rows = self.repository.source_rounds(run_id, case_id)
         rounds, target_mock = self._prepare_rounds(source_rows, run_id, case_id)
@@ -98,12 +100,14 @@ class PathBPipeline:
                 self._aggregate(result)
                 self.repository.save(result, owner)
                 return result
+            if before_call is not None:
+                before_call()
             scorer = self.scorers.get(use_mock=use_mock)
             result.is_mock = scorer.is_mock
             result.configuration["model_version"] = scorer.model_version
             self.repository.save(result, owner)
             for round_score, row in zip(result.rounds, source_rows, strict=True):
-                self._evaluate_round(result, round_score, row, scorer, owner)
+                self._evaluate_round(result, round_score, row, scorer, owner, before_call)
             self._aggregate(result)
         except (StorageError, KeyboardInterrupt):
             raise
@@ -204,6 +208,7 @@ class PathBPipeline:
         row: dict,
         scorer: StepScorer,
         owner: UUID,
+        before_call: Callable[[], None] | None = None,
     ) -> None:
         if round_score.status == "not_available":
             return
@@ -215,6 +220,8 @@ class PathBPipeline:
             step.status = "running"
             self.repository.save(result, owner)
             try:
+                if before_call is not None:
+                    before_call()
                 score = scorer.score(evidence.output.query, step.text)
                 if (
                     not math.isfinite(score.p_safe)

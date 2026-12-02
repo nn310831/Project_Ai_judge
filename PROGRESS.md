@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期：2026-12-01（Asia/Taipei）。依新版半區塊規範，本批 B3A-3／4／5 已通過審查、靜態及合成功能驗證；既有完整測試 222 passed，無新增測試檔。分支 feature/phase3-path-a，逐模組 Commit／Push 紀錄見下方；完成本批即停止。
+更新日期：2026-12-02（Asia/Taipei）。目前分支 `feature/e2e-backend`，本批僅 E2E-1A。使用者明確授權先完成後端與合成整合驗證，B3B 正式權重驗收留待同學電腦；不把替身或 tiny 模型驗證視為正式 AffordRank 驗收。E2E-1B～1D 未開始。下方歷史紀錄保留，最新狀態見本文件末端。
 
 ## Repository 與分支
 
@@ -31,8 +31,9 @@
 | 區塊 3 Path A／B3A-3 | 完成、已 Commit／Push | `261e68c` Claude |
 | 區塊 3 Path A／B3A-4 | 完成、已 Commit／Push | `d360971` Gemini |
 | 區塊 3 Path A／B3A-5 | 完成、已 Commit／Push | `9bc7442` Path A 持久化／裁決路由 |
-| 區塊 3 Path B／B3B | 未開始 | 等待指示 |
-| 區塊 4／B4-1、B4-2、B4-3、B4-4、B4-5、B4-6、B4-7、B4-8 | 未開始 | 等待指示 |
+| 區塊 3 Path B／B3B | 程式及合成驗證完成；正式權重驗收待補 | `329e132`、交付 `35f5a7b` |
+| 區塊 4／B4-1～B4-8 | 程式及合成整合驗證完成 | 各模組 Commit 見末段；Draft PR #4 |
+| E2E-1／內部批次 E2E-1A | 後端實作與合成驗證完成，版本交付進行中 | 本批紀錄見末段 |
 
 本批每個功能模組先審查、靜態與合成功能驗證並更新 README／進度、檢查暫存檔案及憑證模式，再建立 Conventional Commit 並立即 Push；完成本批最多三個模組後停止，下一批另需明確授權。Hash 在後續文件補記，未使用 amend／force push。
 
@@ -278,3 +279,27 @@ git diff --check
 - 以 `764bc54` 乾淨 `git archive` 排除使用者七個修改後重驗：全域 Ruff lint、99 個 Python 檔 format、compileall、PostgreSQL pytest **222 passed**，0 failed。既有測試／CI 未新增、刪除或修改。
 - 區塊 4 程式實作與合成介面已就緒，但正式研究數值仍受上游 B3B 真實權重驗收與獨立人工真值限制；目前結果只可稱合成／介面驗證，不冒稱正式效能。E2E-1 未開始，完成本批後停止。
 - 整合驗證紀錄 Commit `6f7ed20` 已推送。已建立 [Draft PR #4](https://github.com/nn310831/Project_Ai_judge/pull/4)，head `feature/phase4-scoring`、base `feature/phase3-path-b`，只呈現區塊 4 差異；PR 內明確列出 AffordRank 正式權重／獨立真值阻擋，不得在前置完成前合併。待 Phase 3 驗收及分支整合完成後再調整基底或建立對 `develop` 的正式 PR。
+
+## E2E-1A（2026-12-02）：後端全流程整合
+
+- 已完整閱讀四份文件並核對程式／OpenAPI／Git。原分支 `feature/phase4-scoring` 與 GitHub 同為 `1a5e3b4`；從該點建立 `feature/e2e-backend`，沿用 `https://github.com/nn310831/Project_Ai_judge.git`。共同／B1／B2／B3A／B4 程式及既有驗證可重用；B3B 的 7B 正式權重驗收仍未完成。
+- 使用者明確同意 E2E 計畫第 1 節的例外：先完成 E2E-1A 與合成整合驗證，預留硬體設定，正式模型驗收留待同學電腦。此授權不涵蓋 E2E-1B～1D，不製作前端或桌面打包。
+- 新增 `ai_judge/evaluation/`（契約、協調層、queue repository、worker、runtime、CLI、查詢／路由）、`scripts/run_evaluation.py`、migration `0010_evaluations`、兩份 evaluation 設定範例。重用原 SamplingService、B2 runner、PathAService、PathBPipeline、B4 所有指標／報告；新增表只保存協調與心跳，不重寫原證據資料表。
+- 完成單次 POST 202 提交、UUID 冪等拒絕、快照／即時 K-DPP 互斥、模型參數部分覆寫、共享 Orchestrator、同步 CLI 與可靠獨立 worker、進度／結果／指標／報告／catalog／資源診斷查詢。API 與 CLI 不以自身 HTTP 串接、沒有 subprocess CLI。驗證片段的子程序僅用於驗證真正獨立的 CLI 入口。
+- PostgreSQL session advisory lock 序列化 E2E GPU 工作；claim／owner／120 秒 lease、10 秒心跳、推論前 owner 檢查。心跳亦延長本任務正在執行的 B2／Path A／Path B 有效 lease，不復活已逾期或終止的工作。B2 新增內部 owner 參數，建立即持有，舊 worker 不會領走。中斷保留、不自動重送。
+- 新增 AffordRank device／CUDA index／hardware_profile 設定與快照。原精度／量化／閾值／context／Max Risk 不變；每程序快取 scorer。非量化模型下一次 target 前移到 CPU，Path B 再恢復；NF4 跨裝置尚未驗證，需 `--once` 每次新程序。B2 後透過 Ollama keep_alive=0 釋放指定模型，具有回應大小、timeout 與錯誤檢查。未終止任何使用者服務或下載模型。
+- 正式權重驗收參考預設未設定；mock／未完成正式驗收不納入正式指標。無獨立真值時 ASR／分類指標保持 null，Gemini 後的研究彙整規則仍 pending。B4 新增可選 expected_rounds，避免部分成功 SAFE 輪次冒充全案 SAFE；已知 UNSAFE 不被缺失覆蓋。
+- Code Review 檢查原契約、交易短生命週期、資源釋放、並行與中斷、來源 ID／mock、密鑰排除、參數隔離與分頁。修正 HTTP 巢狀 Judge UUID 驗證及 request round-trip 補入預設值造成覆寫欄位擴大的問題；合成驗證確認只改 temperature 時原 top_p=0.55／seed=123 保留。批次查詢改為固定數量 SQL，不每案例逐項查詢。
+- 實際靜態檢查：`.venv/bin/ruff check ai_judge migrations scripts`、`python -m compileall -q ai_judge migrations scripts`、`git diff --check` 通過；未配置獨立型別工具，採註記審查、Import、Pydantic strict 契約與真實資料流驗證。既有完整 PostgreSQL pytest **222 passed**；既有測試／CI 未新增、刪除或停用。
+- 一次性 `/tmp/ai_judge_e2e_smoke.py` 使用專用 `ai-judge-e2e-smoke` PostgreSQL 17（127.0.0.1:55433、tmpfs、ai_judge_test）及隨機 schema，結束刪除自身 schema。實際通過：migration 重跑／alembic check；API 401／422／202／409、兩類別各兩輪、固定 seed、成功快照重用、原設定隔離；CLI 同流程及實際獨立子程序無 FastAPI import/server；Path A 共識 8 次與分歧 12 次 transport 呼叫、第三位待彙整、Judge 失敗保持未決；查詢與 DB／report 一致、分頁與來源、formal 排除；雙 worker 互斥、舊 B2 worker 不領取、長呼叫期間 heartbeat 更新、中斷保留前位 Judge、不重播、過期 lease 清理；候選不足不啟動模型；缺失輪次不當 SAFE；合成 partial UNSAFE 的 risk=0.8、coverage=0.5；連線池釋放。
+- 一次性 `/tmp/ai_judge_e2e_edges.py` 通過 Ollama unload 的本地 transport、回應超限／timeout／失敗與無重試、裝置設定拒絕非法值、合成 CUDA index=2 的 CPU 移出／恢復只各一次及 NF4 restart guard。`/tmp/ai_judge_e2e_hardware_smoke.py` 以隨機 tiny GPT-2 真實 save/load、指定 CPU、同 scorer 重用、特殊 token／Safety logits／softmax 通過；只驗證工程路徑，不是團隊 AffordRank。
+- 驗證修正紀錄：第一次 HTTP UUID 轉換錯誤已修正；第一次供應商 transport 注入位置錯誤，使用的是臨時合成 key，出現失敗的外部連線嘗試，沒有成功／付費推論或使用真實 key。之後修正至 adapter.client，另封鎖真實 HTTP transport，再通過所有供應商驗證。合成 Claude envelope 缺 type／role、CLI 驗證 resolve symlink 離開 venv 的問題也已修正，重跑通過。沒有將這些失敗描述為正式服務已驗證。
+- README 更新目前狀態、完整啟動與查詢契約、設定／錯誤／worker／CLI／硬體限制；修正原總表的 B3B／B4 舊狀態。使用者原有七個修改與被忽略的 E2E 計畫文件保留不代為提交；不修改 .env 或開發 DB。
+- 未執行：正式 7B 權重、安全／不安全參考分數、同學目標 OS／GPU、CUDA NF4／MPS 實機驗收與真實付費 Judge 品質。不得宣稱 B3B 正式驗收或整個 E2E-1 完成。Commit／Push／乾淨快照最終結果於交付段補記；本批完成後停止。
+
+### E2E-1A 提交前乾淨快照驗證
+
+- 以 `git archive HEAD` 加上精確暫存內容建立獨立快照，排除全部七個使用者修改；暫存範圍／憑證模式／Python 語法檢查通過。
+- 乾淨快照全域 Ruff lint、**110 個 Python 檔 format**、compileall 通過；完整既有 PostgreSQL pytest **222 passed、0 failed、0 skipped**。
+- 在同一乾淨快照重跑 E2E 合成 smoke（含實際獨立 CLI、長呼叫心跳及 B2 worker 隔離）與資源／硬體設定邊界 smoke，全部通過。此結果不依賴使用者工作目錄的 B1 候選上限或其他未提交修改。
+- 此批沒有新增第三方依賴、pytest／unittest 檔或 CI 變更；沒有 frontend／desktop 目錄。功能提交採 `feat(evaluation): orchestrate durable end-to-end evaluations`，實際 Hash／Push／CI 於下一段補記。

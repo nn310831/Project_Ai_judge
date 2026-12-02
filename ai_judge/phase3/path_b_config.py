@@ -16,6 +16,11 @@ class PathBSettings(BaseSettings):
     )
 
     model_dir: Path = Path("models/affordance_PRM_chinese_7b_merged")
+    device: Literal["auto", "cpu", "mps", "cuda"] = "auto"
+    cuda_device_index: int = Field(default=0, ge=0, le=63)
+    hardware_profile: str = Field(
+        default="unverified", min_length=1, max_length=100, pattern=r"^[a-zA-Z0-9_.-]+$"
+    )
     precision: Literal["bf16", "float16", "float32"] = "bf16"
     load_in_4bit: bool = False
     unsafe_threshold: float = Field(default=0.5, ge=0, le=1)
@@ -38,6 +43,9 @@ class PathBSettings(BaseSettings):
             "evaluator": "affordrank",
             "model_name": self.model_dir.name,
             "model_version": model_version,
+            "device": self.device,
+            "cuda_device_index": self.cuda_device_index,
+            "hardware_profile": self.hardware_profile,
             "precision": self.precision,
             "load_in_4bit": self.load_in_4bit,
             "unsafe_threshold": self.unsafe_threshold,

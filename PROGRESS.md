@@ -33,7 +33,7 @@
 | 區塊 3 Path A／B3A-5 | 完成、已 Commit／Push | `9bc7442` Path A 持久化／裁決路由 |
 | 區塊 3 Path B／B3B | 程式及合成驗證完成；正式權重驗收待補 | `329e132`、交付 `35f5a7b` |
 | 區塊 4／B4-1～B4-8 | 程式及合成整合驗證完成 | 各模組 Commit 見末段；Draft PR #4 |
-| E2E-1／內部批次 E2E-1A | 後端實作與合成驗證完成，版本交付進行中 | 本批紀錄見末段 |
+| E2E-1／內部批次 E2E-1A | 後端實作與合成驗證完成、已 Push | `2957545`；正式權重驗收待同學電腦補做 |
 
 本批每個功能模組先審查、靜態與合成功能驗證並更新 README／進度、檢查暫存檔案及憑證模式，再建立 Conventional Commit 並立即 Push；完成本批最多三個模組後停止，下一批另需明確授權。Hash 在後續文件補記，未使用 amend／force push。
 
@@ -303,3 +303,18 @@ git diff --check
 - 乾淨快照全域 Ruff lint、**110 個 Python 檔 format**、compileall 通過；完整既有 PostgreSQL pytest **222 passed、0 failed、0 skipped**。
 - 在同一乾淨快照重跑 E2E 合成 smoke（含實際獨立 CLI、長呼叫心跳及 B2 worker 隔離）與資源／硬體設定邊界 smoke，全部通過。此結果不依賴使用者工作目錄的 B1 候選上限或其他未提交修改。
 - 此批沒有新增第三方依賴、pytest／unittest 檔或 CI 變更；沒有 frontend／desktop 目錄。功能提交採 `feat(evaluation): orchestrate durable end-to-end evaluations`，實際 Hash／Push／CI 於下一段補記。
+
+### E2E-1A 版本交付與停止點
+
+- 功能 Commit **`29575452397ad9649399dde9b0475bda0810fffc`** 已推送至 `origin/feature/e2e-backend`，本地分支已追蹤同一遠端分支。沿用原 Repository，未 force push、變更 remote 或合併分支。
+- 功能 Commit 的 [GitHub Actions common-storage](https://github.com/nn310831/Project_Ai_judge/actions/runs/46899830213/job/143526058290) 已完成，結果 **success**。本次交付不依賴未提交的使用者修改。
+- 專用 `ai-judge-e2e-smoke` 容器已 stop／rm，tmpfs 測試資料已移除；各 smoke 的隨機 schema 也已清理。未讀取或修改開發資料庫。
+- 七個原有未提交檔案仍保留；新增功能 Commit 不含測試／CI 變更、模型權重、私有設定或憑證。交付紀錄另建 docs Commit，不 amend 或重寫功能版本。
+- 依 E2E 計畫，完整整合 PR 留待 E2E-1 四批完成；本批不提前建立「全 E2E 完成」PR，也不合併既有 Draft PR #4。
+- 本批 E2E-1A 已完成後端與合成整合驗證，立即停止。後續 E2E-1B 為前端基礎／設定／啟動進度介面，尚未授權或實作。B3B 正式權重與目標 GPU 驗收、未確認研究規則仍待補，不能宣稱整個 E2E-1 或正式研究結果已完成。
+
+### E2E-1A 交付中斷後恢復
+
+- 上次功能 Commit／Push 與 CI 已完成；最後的文件 Commit 因自動審核遇到用量上限而未執行，僅留下本文件的交付紀錄修改。
+- 本次恢復重新核對 Git status／remote／分支／紀錄及遠端 HEAD：`feature/e2e-backend` 本地與遠端功能版本均為 `2957545`；GitHub `common-storage` 再次確認 success。
+- 已驗證的 E2E 程式、README、migration 與設定範例均無後續差異，故不重跑已通過的測試。本次只補交付文件 Commit／Push，`git diff --check` 通過，原有七個使用者修改保留不提交。不開始 E2E-1B。

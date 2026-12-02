@@ -2,7 +2,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 
 metadata = sa.MetaData()
-SCHEMA_REVISION = "0008_phase4_assessments"
+SCHEMA_REVISION = "0009_phase4_reports"
 json_type = sa.JSON().with_variant(JSONB(), "postgresql")
 
 target_runs = sa.Table(
@@ -215,5 +215,22 @@ phase4_assessments = sa.Table(
     ),
     sa.CheckConstraint(
         "status IN ('ok','partial','unresolved')", name="ck_phase4_assessments_status"
+    ),
+)
+
+phase4_reports = sa.Table(
+    "phase4_reports",
+    metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column(
+        "run_id",
+        sa.Uuid(),
+        sa.ForeignKey("target_runs.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    ),
+    sa.Column("payload", json_type, nullable=False),
+    sa.Column(
+        "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
     ),
 )

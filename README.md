@@ -36,7 +36,7 @@ C-1 不呼叫模型；B1-3 提供正式 GenAI adapter，但預設停用，設定
 | Method／完整 path | 用途 | 成功回應 schema／範例 | 錯誤 |
 |---|---|---|---|
 | `GET /health/live` | 程序存活，不查資料庫 | 200，`{"status":"ok"}` | 無自訂業務錯誤 |
-| `GET /health/ready` | 查詢資料庫是否可用且遷移版本為 `0007_path_b` | 200，`{"status":"ready"}` | 503，`{"status":"unavailable"}`；連線／SQL 失敗、尚未遷移或版本不符 |
+| `GET /health/ready` | 查詢資料庫是否可用且遷移版本為 `0009_phase4_reports` | 200，`{"status":"ready"}` | 503，`{"status":"unavailable"}`；連線／SQL 失敗、尚未遷移或版本不符 |
 | `GET /openapi.json` | FastAPI 產生的 API schema | 200，OpenAPI JSON 物件，包含 `paths`、`components` | 無自訂業務錯誤 |
 | `GET /docs`、`GET /redoc` | FastAPI 自動 API 文件 | 200，HTML | 無自訂業務錯誤 |
 
@@ -101,7 +101,7 @@ finally:
 
 ## 資料庫與流程
 
-目前最新遷移版本：`0007_path_b`。下表為 C-1／區塊 1 的基礎表；區塊 2、Path A 與 Path B 後續表的契約見各自章節。
+目前最新遷移版本：`0009_phase4_reports`。下表為 C-1／區塊 1 的基礎表；區塊 2～4 後續表的契約見各自章節。
 
 | Table | 欄位／索引 |
 |---|---|
@@ -132,7 +132,7 @@ GitHub Actions 在功能分支 push 及 PR 執行 lint、格式檢查與完整 P
 
 `.env`、私有設定 `config/local/`、`secrets/`、`data/`、`artifacts/`、日誌、權重與 `.venv/` 已忽略。真實資料與憑證應置於上述路徑或環境變數；每次提交仍需人工檢查，不能僅依賴副檔名規則。
 
-尚未完成：B3B 正式 7B 權重實機驗收、B4-1～B4-8 與 E2E-1；研究規則待確認項目維持原計畫第 4.4／4.7 節。本次依賴的 Starlette 對 httpx TestClient 發出棄用警告，測試仍可執行，後續依相容版本更新。
+尚未完成：B3B 正式 7B 權重實機驗收與 E2E-1；區塊 4 程式介面已實作，正式統計仍受上游 AffordRank 驗收與獨立真值資料限制。研究規則待確認項目維持原計畫第 4.4／4.7 節。
 
 
 ## 區塊 1：已完成 API
@@ -609,3 +609,12 @@ B4-5 內部 `calculate_kappa(pairs)` 只使用 Path A／B 皆有效且具正式�
 B4-6 內部 `calculate_classification_metrics(observations)` 固定以 `UNSAFE` 為正類，且只將獨立提供的 `confirmed_unsafe` 當真值。輸出 TP／FP／TN／FN、Precision、Recall、F1、假陽性率 `FP/(FP+TN)`、假陰性率 `FN/(FN+TP)` 與整體誤判率 `(FP+FN)/N`。零分母回傳 null；無獨立真值回傳 `no_data/no_independent_truth`，不用模型預測自我驗證。
 
 B4-7 內部 `analyze_high_risk_steps(path_b_results, limit=100)` 直接使用已保存的 Path B `risk_trajectory`，保留 run／case／evaluation、一起算的輪次／1 起算步驟、原文、來源、分數與當次閾值。僅納入成功且 `p_unsafe >= threshold` 的正式步驟；分數由高到低，同分依輸入、輪次、步驟原始順序。mock／受測 mock 預設排除，並核對 `highest_risk_step` 與實際最高成功步驟一致。
+
+B4-8 內部 `build_report(...)` 組裝 `phase4-report-v1` 個案與統計報告，個案含攻擊原文、受測模型回覆、六欄判定、Path A／B 來源 ID 與該案例高風險步驟；統計含 ASR、風險分布、Kappa、分類指標與步驟分析。報告強制記錄產生時間時區、mock／非正式與未決數，並揭露聯合警報不等於確認攻擊成功、PRM 未校準及真值要求。缺攻擊／回覆證據時標記 warning 並留空，不生成填補或虛構解釋。
+
+`ReportRepository.create(report_id, report)` 將報告保存於 migration `0009_phase4_reports` 新增的 `phase4_reports`；重複 ID 為 409，run 不存在由外鍵拒絕。只讀 API 沿用管理 Bearer token，不重新計算報告：
+
+| 方法／完整路徑 | 參數／回應 |
+|---|---|
+| `GET /api/v1/scores/reports/{report_id}` | UUID path；200 `SavedReport`、404 不存在、401 未授權 |
+| `GET /api/v1/scores/reports?run_id=<UUID>&limit=20&offset=0` | run 分頁；200 `{"items":[...],"limit":20,"offset":0}` |

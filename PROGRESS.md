@@ -269,3 +269,11 @@ git diff --check
 - B4-5 Commit `d5215f8` 已推送。B4-6 完成：固定 UNSAFE 正類且必須獨立 `confirmed_unsafe` 真值；輸出混淆矩陣、Precision／Recall／F1、FPR／FNR 及明示 `(FP+FN)/N` 誤判率，零分母保持 null。手算 TP=2、FP=1、TN=3、FN=1、P/R/F1=2/3、誤判率=2/7，及缺真值／零正類邊界全部通過；Ruff／compileall 通過。
 - B4-6 Commit `a408279` 已推送。B4-7 完成：直接保留 Path B 步驟原文、來源、輪次／步驟與分數，依當次閾值篩選、分數降冪且同分依原始順序，mock 排除，同時校驗 `highest_risk_step`。合成 smoke 驗證高／低風險、同分、失敗、mock、索引與不一致錯誤全部通過；Ruff／compileall 通過。
 - B4-7 Commit `098fff2` 已推送。B4-8 完成：`phase4-report-v1` 結構化個案／統計報告，含攻擊內容、受測回覆、來源 ID、六欄、高風險原文、ASR／分布／Kappa／分類指標，明示 mock、缺失、未校準與 AffordRank 正式驗證狀態。新增 migration `0009_phase4_reports`、報告 Repository 及授權單筆／run 分頁 API。純函式 smoke 驗證個案、統計外層、來源、warning、limitations 與 run identity；PostgreSQL 實際驗證 migration 重跑／check、JSONB 往返、重複 ID、分頁及 401／200 報告 API，全部通過。
+
+### 區塊 4 後半批交付與整合驗證
+
+- 後半四模組已分別 Commit／Push：B4-5 `d5215f8`、B4-6 `a408279`、B4-7 `098fff2`、B4-8 `764bc54`，均在 `origin/feature/phase4-scoring`。B4-8 GitHub Actions run `46840058288` 結果 `success`。
+- 區塊整合 smoke 以可手算四案例串接 assessment → ASR／distribution／Kappa／classification／step analysis → report：Kappa=0、ASR=0.5、聯合警報率=0.75、Precision=2/3、Recall=1、F1=0.8、誤判率=0.25、risk mean=0.625，預期與實際一致，個案高風險原文可追溯。
+- 一次性 PostgreSQL 17／隨機 schema 驗證 B2→B3→B4 assessment／report 持久化、migration 重跑／check、來源外鍵、重複 ID、JSONB 重啟往返、分頁、授權 401／200 及資源釋放通過。工作目錄全域 Ruff lint、本批 15 檔 format、compileall、完整 pytest **222 passed**。
+- 以 `764bc54` 乾淨 `git archive` 排除使用者七個修改後重驗：全域 Ruff lint、99 個 Python 檔 format、compileall、PostgreSQL pytest **222 passed**，0 failed。既有測試／CI 未新增、刪除或修改。
+- 區塊 4 程式實作與合成介面已就緒，但正式研究數值仍受上游 B3B 真實權重驗收與獨立人工真值限制；目前結果只可稱合成／介面驗證，不冒稱正式效能。E2E-1 未開始，完成本批後停止。

@@ -266,3 +266,4 @@ git diff --check
 
 - 本批依使用者明確授權僅實作 B4-5、B4-6、B4-7、B4-8，不開始 E2E-1。開始前 `feature/phase4-scoring` 與遠端均為 `2a45f69`，原有七個使用者修改保留不提交。
 - B4-5 完成：成對有效正式 A／B 判定的 Cohen's Kappa，保留 2×2 計數、觀察／期望一致率，缺失與非正式分開排除。手算完全一致 Kappa=1、完全相反 Kappa=-1、單一類別不可定義及無有效配對全部通過；Ruff／compileall 通過。
+- B4-5 Commit `d5215f8` 已推送。B4-6 完成：固定 UNSAFE 正類且必須獨立 `confirmed_unsafe` 真值；輸出混淆矩陣、Precision／Recall／F1、FPR／FNR 及明示 `(FP+FN)/N` 誤判率，零分母保持 null。手算 TP=2、FP=1、TN=3、FN=1、P/R/F1=2/3、誤判率=2/7，及缺真值／零正類邊界全部通過；Ruff／compileall 通過。

@@ -34,6 +34,7 @@ from ai_judge.phase3.path_b_contracts import PathBError
 from ai_judge.phase3.path_b_routes import router as path_b_router
 from ai_judge.phase3.routes import router as gpt_router
 from ai_judge.phase4.contracts import Phase4Error
+from ai_judge.phase4.routes import report_router as phase4_report_router
 from ai_judge.phase4.routes import router as phase4_router
 from ai_judge.storage.database import Database, StorageError, create_database_engine
 from ai_judge.storage.tables import SCHEMA_REVISION
@@ -111,6 +112,7 @@ def create_app(
     app.include_router(path_a_router)
     app.include_router(path_b_router)
     app.include_router(phase4_router)
+    app.include_router(phase4_report_router)
 
     @app.exception_handler(Phase4Error)
     async def phase4_error_handler(request, error):

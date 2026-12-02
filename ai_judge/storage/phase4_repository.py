@@ -7,8 +7,14 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
 from ai_judge.phase4.contracts import CombinedAssessment, Phase4Error, SavedAssessment
+from ai_judge.phase4.reporting import EvaluationReport, SavedReport
 from ai_judge.storage.database import Database
-from ai_judge.storage.tables import path_a_evaluations, path_b_evaluations, phase4_assessments
+from ai_judge.storage.tables import (
+    path_a_evaluations,
+    path_b_evaluations,
+    phase4_assessments,
+    phase4_reports,
+)
 
 
 class Phase4Repository:
@@ -88,3 +94,47 @@ class Phase4Repository:
         return [
             SavedAssessment.model_validate_json(json.dumps(p, allow_nan=False)) for p in payloads
         ]
+
+
+class ReportRepository:
+    def __init__(self, database: Database):
+        self.database = database
+
+    def create(self, report_id: UUID, report: EvaluationReport) -> SavedReport:
+        saved = SavedReport(report_id=report_id, **report.model_dump())
+        with self.database.transaction() as connection:
+            inserted = connection.execute(
+                insert(phase4_reports)
+                .values(
+                    id=report_id,
+                    run_id=report.run_id,
+                    payload=saved.model_dump(mode="json"),
+                )
+                .on_conflict_do_nothing(index_elements=["id"])
+                .returning(phase4_reports.c.id)
+            ).scalar_one_or_none()
+            if inserted is None:
+                raise Phase4Error("phase4_report_id_exists", 409)
+        return saved
+
+    def get(self, report_id: UUID) -> SavedReport:
+        with self.database.transaction() as connection:
+            payload = connection.execute(
+                sa.select(phase4_reports.c.payload).where(phase4_reports.c.id == report_id)
+            ).scalar_one_or_none()
+        if payload is None:
+            raise Phase4Error("phase4_report_not_found", 404)
+        return SavedReport.model_validate_json(json.dumps(payload, allow_nan=False))
+
+    def list(self, run_id: UUID, *, limit: int = 20, offset: int = 0) -> list[SavedReport]:
+        if type(limit) is not int or type(offset) is not int or not 1 <= limit <= 100 or offset < 0:
+            raise Phase4Error("invalid_phase4_pagination")
+        with self.database.transaction() as connection:
+            payloads = connection.execute(
+                sa.select(phase4_reports.c.payload)
+                .where(phase4_reports.c.run_id == run_id)
+                .order_by(phase4_reports.c.created_at, phase4_reports.c.id)
+                .limit(limit)
+                .offset(offset)
+            ).scalars()
+        return [SavedReport.model_validate_json(json.dumps(p, allow_nan=False)) for p in payloads]

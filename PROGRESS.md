@@ -261,3 +261,8 @@ git diff --check
 - 四個模組已分別 Commit／Push：B4-1 `3139094`、B4-2 `bd7f613`、B4-3 `0275f30`、B4-4 `d4cc099`，均在 `origin/feature/phase4-scoring`。最新功能 Commit 的 GitHub Actions run `46690651161` 已 `success`。
 - 批次整合驗證：工作目錄全域 Ruff lint 通過；全域 format 僅被使用者原有 B1 註解尾端空白阻擋，未修改該檔。本批 10 檔 format、compileall、完整 PostgreSQL pytest **222 passed**。另以 `d4cc099` 乾淨 `git archive` 排除使用者修改重驗：全域 lint、94 檔 format、compileall、222 tests 全部通過。
 - 正式 AffordRank 權重仍待同學主機補驗；本批使用已驗證的 Path B 契約與合成資料，所有 mock／非正式資料都被標記或排除，不冒稱正式研究結果。B4-5～8 未開始；本批完成後停止，不建立未完整區塊的 PR。
+
+## 區塊 4 後半批（2026-12-02）：B4-5～B4-8
+
+- 本批依使用者明確授權僅實作 B4-5、B4-6、B4-7、B4-8，不開始 E2E-1。開始前 `feature/phase4-scoring` 與遠端均為 `2a45f69`，原有七個使用者修改保留不提交。
+- B4-5 完成：成對有效正式 A／B 判定的 Cohen's Kappa，保留 2×2 計數、觀察／期望一致率，缺失與非正式分開排除。手算完全一致 Kappa=1、完全相反 Kappa=-1、單一類別不可定義及無有效配對全部通過；Ruff／compileall 通過。

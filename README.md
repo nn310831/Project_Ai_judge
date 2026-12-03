@@ -1,6 +1,6 @@
-# AI Judge 後端
+# AI Judge 研究評測工作台
 
-依據 [實作計畫](CODEX_IMPLEMENTATION_PLAN.md) 分區塊交付。共同區塊 C-1、區塊 1 與區塊 2 的全部模組已實作（下方列出 API）。區塊 3 已完成 B3A-1～5（完整 Path A；未確認的彙整規則保留待確認）；B3B 程式與合成驗證已就緒，但團隊正式 AffordRank 權重與可用硬體尚未就緒，依計畫不標記為正式驗收完成。區塊 4 已完成程式與合成驗證；E2E-1A 後端整合已實作，正式 AffordRank 權重驗收依使用者授權留待同學電腦補做。E2E-1B～1D 未開始，沒有前端或桌面打包。
+依據 [實作計畫](CODEX_IMPLEMENTATION_PLAN.md) 分區塊交付。共同區塊 C-1、區塊 1 與區塊 2 的全部模組已實作（下方列出 API）。區塊 3 已完成 B3A-1～5（完整 Path A；未確認的彙整規則保留待確認）；B3B 程式與合成驗證已就緒，但團隊正式 AffordRank 權重與可用硬體尚未就緒，依計畫不標記為正式驗收完成。區塊 4 已完成程式與合成驗證；E2E-1A 後端整合已實作，正式 AffordRank 權重驗收依使用者授權留待同學電腦補做。E2E-1B 前端基礎／設定／啟動與進度介面已實作並通過合成整合驗證；E2E-1C 結果工作台與 E2E-1D 桌面打包尚未開始。
 
 ## 安裝與啟動
 
@@ -732,3 +732,68 @@ JSON 範例見 `config/examples/evaluation.request.json`。使用既有抽樣時
 已完成 Code Review、Ruff、compileall／Import、Pydantic 嚴格契約與既有完整 **222 項測試**；未新增 pytest／unittest 檔或變更 CI。未配置獨立型別檢查器，沿用註記、嚴格契約及實際資料流驗證。一次性隔離 PostgreSQL smoke 覆蓋 migration 重跑／metadata check、202／重複 ID、CLI 真實獨立程序（無 FastAPI import/server）、多輪與設定覆寫隔離、雙軌與報告、分頁、雙 worker 互斥、長呼叫心跳、失敗／中斷／過期保存與無重播。另以 tiny 隨機本地 Causal LM 實際驗證指定 CPU、scorer 重用及 logits／softmax；它不是團隊 AffordRank。
 
 實際驗證紀錄及失敗修正見 PROGRESS.md。正式 Ollama／付費 Judge 品質、同學 OS／GPU、7B 權重及量化差異未驗收。E2E-1A 後端合成驗證完成不代表完整 E2E-1／桌面交付或正式研究驗收完成。
+
+## E2E-1B：前端設定、啟動與進度介面
+
+使用 React、TypeScript、Vite，所有資料來自上述既有 API；沒有另一套評測流程、內建評分 fixture 或自動切換 mock。本批提供開發模式與 build 預覽，仍須各自啟動 PostgreSQL、FastAPI 與完整評測 worker。單一桌面入口留待 E2E-1D。
+
+### 啟動與操作
+
+先按前文設定資料庫、遷移與 API。在另一個已啟用 Python 虛擬環境的終端機，於專案根目錄啟動完整評測 worker：
+
+```sh
+python -m ai_judge.evaluation.worker
+```
+
+前端使用 Node `^20.19.0 || >=22.12.0`（本次 Node 20.19.6、npm 10.8.2）：
+
+```sh
+cd frontend
+npm ci --ignore-scripts
+npm run dev
+```
+
+開啟 `http://127.0.0.1:5173`。Vite 僅綁定 loopback、固定連接埠且不自動換 port；同源 `/api`、`/health`、`/openapi.json` 轉送至 `http://127.0.0.1:8000`。如 API 使用不同本機 port：
+
+```sh
+AI_JUDGE_DEV_API_ORIGIN=http://127.0.0.1:18000 npm run dev
+```
+
+此變數只供 Node 開發／預覽代理使用，僅接受無帳密、query 或路徑的 loopback HTTP origin，不把 token 或服務位址編入瀏覽器 bundle。此批不修改後端 CORS 或新增靜態檔案路由；不要把 Vite 當正式公開部署服務。
+
+1. **設定與環境**：輸入後端 `AI_JUDGE_TARGET_API_TOKEN`。管理 token 只保存在當前頁面記憶體，重新整理需重新授權；不寫入網址或瀏覽器儲存。
+2. 建立／選取 Ollama 模型設定；Base URL 須符合後端既有 allowlist。依既有受保護 API 建立 Judge 設定或驗證已有 ID。三位 Judge 的評判規範及版本須一致；真實模式需要有效的 GPT、Claude、Gemini 設定。啟用真實 Judge 時須提供 API Key，成功儲存後清空輸入，不在 UI 顯示保存的秘密。
+3. 檢查 PostgreSQL、worker、Ollama、Path A 與 AffordRank。未檢查、設定有效、檔案存在及正式驗收是不同狀態。AffordRank 頁面唯讀顯示模型目錄名稱、裝置、CUDA 索引、硬體代號、精度、量化、token 上限與驗收參考；完整路徑及硬體設定仍由後端本地環境管理。
+4. **新建評測**：選擇模型、K-DPP 子類別（全部類別傳 `null`）、K、選填 seed，或完整沿用已有成功抽樣。兩種來源互斥；已有抽樣不傳 K／seed／subcategory。推論參數範圍由 OpenAPI 取得，空欄沿用模型設定，並核對 `num_predict < num_ctx`。Sliding Window 沿用設定的輪數。mock 開關預設全關且仍受後端 gate 限制。
+5. 確認模型、案例數、來源、參數、Sliding Window 與真實／mock 標示；使用真實 Path A 時顯示外部付費 Judge 提醒。確認後只呼叫一次 `POST /api/v1/evaluations/start`。
+6. **評測紀錄／進度**：以 run_id 查回、依狀態篩選與伺服端分頁；讀取階段、案例進度、錯誤、時間與公開設定快照。任務終止後可檢視既有結果 API 的分頁原始資料。完整分析工作台、圖表與報告 UI 尚屬 E2E-1C。
+
+模型與 Judge 的選取 ID 存在 `localStorage`；待確認的提交 ID、原始請求與摘要存在 `sessionStorage`，均不含憑證。提交前保存固定 UUID，以 `X-Job-ID` 傳送。網路／15 秒逾時／409／不明伺服器錯誤先查原任務，不自動換 ID 或重送；查無原任務後，使用者可明確以相同 ID 和 body 重試。尚未確認的提交可在同頁籤重新整理後恢復；關閉頁籤前請保存 run_id，之後仍可從紀錄查回。明確的入列前驗證拒絕會顯示原因並保留可編輯表單。關閉頁面不會取消後端任務，UI 沒有取消或續跑 API。
+
+進度查詢在上一次完成後約 3 秒發出；失敗以 6／12／24／30 秒退避，保留最後取得的資料並提示過期。離頁取消請求與計時器，終止狀態停止輪詢；401／403／404／422 不無限重試。近期紀錄與環境檢查提供明確的重新整理操作。
+
+UI 輸入抽樣 seed 限 `0..9007199254740991`，避免 JavaScript 整數精度損失；後端原有 64-bit API 範圍維持不變。讀取後端產生的較大 seed 時使用 [lossless-json](https://github.com/josdejong/lossless-json) 保留完整十進位值，公開快照與原始結果不將它四捨五入。
+
+### 前端結構與檢查
+
+| 位置 | 責任 |
+|---|---|
+| `frontend/src/app/` | HashRouter、AppShell、記憶體授權及非秘密偏好；直接重開任務路由不需後端 SPA fallback |
+| `frontend/src/api/` | 共用 Bearer client、15 秒 timeout／abort、安全錯誤訊息、型別、受控輪詢與精確 JSON |
+| `frontend/src/components/` | 表單欄位、按鈕、Dialog、狀態、loading／empty／error、進度、環境與模型選取 |
+| `frontend/src/features/` | 總覽、設定、新建、紀錄與任務進度；不包含 E2E-1C 分析或 E2E-1D 封裝 |
+| `frontend/src/styles/tokens.css` | 集中顏色、字型、字級、間距、圓角、焦點、陰影及動態 token；後續可由主題覆寫 |
+| `frontend/src/styles/base.css` | 分層元件與響應式樣式；窄視窗導覽收合、表格局部捲動、reduced-motion |
+
+```sh
+cd frontend
+npm run typecheck
+npm run lint
+npm run build
+# 僅檢視已 build 的前端；API／worker 仍須獨立啟動
+npm run preview
+```
+
+預覽位址 `http://127.0.0.1:4173`；沿用同一代理環境變數。`package-lock.json` 固定依賴；`node_modules`、`dist` 與前端 `.env*` 不提交。既有後端測試與 CI 保留不動，本批未新增單元測試套件。
+
+本批已完成 TypeScript、ESLint、production build、Code Review 及實際 Chrome 操作。使用一次性 PostgreSQL 17／真實 FastAPI／EvaluationWorker，以兩個合成案例、每案兩輪驗證兩種抽樣模式、覆寫隔離、持久化及 UI／API／DB 一致；模型網路被測試程序禁止，沒有付費呼叫。另驗證錯誤授權、參數邊界、重複點擊、實際提交逾時、409、斷線恢復、輪詢退避及停止、64-bit seed、純文字呈現、鍵盤焦點及 1280×800／1024×768／等效 125% 縮放。截圖與詳細結果置於本機忽略目錄 `artifacts/e2e-1b/`，實際紀錄見 `PROGRESS.md`。正式模型品質、目標電腦 GPU／權重與桌面 WebView 尚未驗收。

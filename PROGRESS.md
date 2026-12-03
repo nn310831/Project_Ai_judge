@@ -34,7 +34,7 @@
 | 區塊 3 Path B／B3B | 程式及合成驗證完成；正式權重驗收待補 | `329e132`、交付 `35f5a7b` |
 | 區塊 4／B4-1～B4-8 | 程式及合成整合驗證完成 | 各模組 Commit 見末段；Draft PR #4 |
 | E2E-1／內部批次 E2E-1A | 後端實作與合成驗證完成、已 Push | `2957545`；正式權重驗收待同學電腦補做 |
-| E2E-1／內部批次 E2E-1B | 前端實作與合成整合驗證完成 | 本批版本交付紀錄見末段 |
+| E2E-1／內部批次 E2E-1B | 前端實作與合成整合驗證完成、已 Push | `6427303`；版本交付紀錄見末段 |
 
 本批每個功能模組先審查、靜態與合成功能驗證並更新 README／進度、檢查暫存檔案及憑證模式，再建立 Conventional Commit 並立即 Push；完成本批最多三個模組後停止，下一批另需明確授權。Hash 在後續文件補記，未使用 amend／force push。
 
@@ -362,7 +362,7 @@ git diff --check
 ### 交付與限制
 
 - README 已記錄前端啟動／build、API／worker 分工、管理 token、環境唯讀項目、UI 流程、恢復／輪詢、語義 token 位置、seed 範圍、驗證及限制。
-- 本批功能與文件待完成最終 Git 提交／Push 核對後，於下方補實際 Commit／遠端／CI 狀態。不因本批 UI 合成驗證通過而宣稱正式 AffordRank、外部模型品質、目標 OS／GPU 或桌面 WebView 已驗收。
+- 本批功能與文件已完成 Git Commit／Push；實際 Commit／遠端／CI 狀態見下方。不因本批 UI 合成驗證通過而宣稱正式 AffordRank、外部模型品質、目標 OS／GPU 或桌面 WebView 已驗收。
 - 完整 E2E 整合 PR 依計畫留待四批完成；E2E-1B 交付後停止，E2E-1C／1D 不自行開始。
 
 ### E2E-1B 中斷恢復與最後核對（2026-12-03）
@@ -371,3 +371,11 @@ git diff --check
 - 本次確認仍在 `feature/e2e-ui-foundation`、HEAD `72c26ff`，遠端 `feature/e2e-backend` 未改變，前端分支尚未建立於遠端。完成進度首頁與模組表更新，重跑 typecheck／lint／build／diff check 全數通過；build JS 313.18 kB（gzip 99.30 kB）。
 - 補做上次尚未執行的 final-view 實際 Chrome 驗證：production build 正確顯示「正式驗收紀錄：尚未設定」與唯讀硬體設定，1024×768 無整頁橫向溢出，截圖已檢視。已通過的完整流程不重複執行，也不新增測試套件。
 - 已停止本任務的測試 API／worker、Vite dev／preview；程序退出後檢查仍有 1 個 `ui_smoke_*` schema，已透過 stop／rm 整個專用 `ai-judge-ui-smoke` 容器移除其 tmpfs 資料，不聲稱程序自行清完 schema。未動用開發 DB。
+
+### E2E-1B 版本交付與停止點
+
+- 功能與文件 Commit：[`6427303aace84d1786085d007bcced61cd44daef`](https://github.com/nn310831/Project_Ai_judge/commit/6427303aace84d1786085d007bcced61cd44daef)，`feat(frontend): add evaluation setup and durable run tracking`，已 Push 至 `origin/feature/e2e-ui-foundation`；ls-remote 確認遠端版本一致。
+- 提交範圍為 `frontend/`、README、PROGRESS 共 26 檔；已檢查憑證／測試 fixture 模式及排除 node_modules／dist／本地環境／artifacts。原有七個使用者 diff 的 SHA-256 前後一致，未混入提交。
+- 交付後本機僅剩原有七個未提交修改；專用驗證容器已確認不存在。完整 E2E 整合 PR 留待四批完成，不合併 main。
+- 功能版本 `6427303` 的 GitHub 既有 `common-storage` CI 已完成且 **success**：[執行紀錄](https://github.com/nn310831/Project_Ai_judge/actions/runs/47077639874/job/144152937213)。本機前端 typecheck／lint／build 與真實瀏覽器／合成 DB 驗證已於上述紀錄通過；未新增或停用既有測試／CI。
+- 本次另以 docs Commit 保存交付結果，不 amend 功能版本。E2E-1B 已完成實作、驗證及遠端同步，停止本次任務；E2E-1C／1D 仍待新的明確授權。正式權重／GPU 驗收維持待同學電腦補做。

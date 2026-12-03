@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期：2026-12-02（Asia/Taipei）。目前分支 `feature/e2e-backend`，本批僅 E2E-1A。使用者明確授權先完成後端與合成整合驗證，B3B 正式權重驗收留待同學電腦；不把替身或 tiny 模型驗證視為正式 AffordRank 驗收。E2E-1B～1D 未開始。下方歷史紀錄保留，最新狀態見本文件末端。
+更新日期：2026-12-03（Asia/Taipei）。目前分支 `feature/e2e-ui-foundation`，本批僅 E2E-1B，前端實作與合成整合驗證完成。B3B 正式權重驗收仍依既有授權留待同學電腦，不把 mock 或 tiny 模型驗證視為正式 AffordRank 驗收。E2E-1C／1D 未開始。下方歷史紀錄保留，最新交付狀態見本文件末端。
 
 ## Repository 與分支
 
@@ -34,6 +34,7 @@
 | 區塊 3 Path B／B3B | 程式及合成驗證完成；正式權重驗收待補 | `329e132`、交付 `35f5a7b` |
 | 區塊 4／B4-1～B4-8 | 程式及合成整合驗證完成 | 各模組 Commit 見末段；Draft PR #4 |
 | E2E-1／內部批次 E2E-1A | 後端實作與合成驗證完成、已 Push | `2957545`；正式權重驗收待同學電腦補做 |
+| E2E-1／內部批次 E2E-1B | 前端實作與合成整合驗證完成 | 本批版本交付紀錄見末段 |
 
 本批每個功能模組先審查、靜態與合成功能驗證並更新 README／進度、檢查暫存檔案及憑證模式，再建立 Conventional Commit 並立即 Push；完成本批最多三個模組後停止，下一批另需明確授權。Hash 在後續文件補記，未使用 amend／force push。
 
@@ -318,3 +319,55 @@ git diff --check
 - 上次功能 Commit／Push 與 CI 已完成；最後的文件 Commit 因自動審核遇到用量上限而未執行，僅留下本文件的交付紀錄修改。
 - 本次恢復重新核對 Git status／remote／分支／紀錄及遠端 HEAD：`feature/e2e-backend` 本地與遠端功能版本均為 `2957545`；GitHub `common-storage` 再次確認 success。
 - 已驗證的 E2E 程式、README、migration 與設定範例均無後續差異，故不重跑已通過的測試。本次只補交付文件 Commit／Push，`git diff --check` 通過，原有七個使用者修改保留不提交。不開始 E2E-1B。
+
+## E2E-1B — 前端基礎、設定及評測啟動／進度（2026-12-02）
+
+### 範圍與起點
+
+- 使用者明確授權「開始 E2E-1B」。重讀 E2E 四批計畫與原計畫相關規範、README／PROGRESS、Git 歷史及現有 API；承接 E2E-1A 功能 `2957545` 與交付文件 `72c26ff`。共同區塊、區塊 1／2／4 與 B3A 沿用，B3B 正式權重／目標硬體驗收仍依既有授權留待同學電腦補做。
+- 起始 `feature/e2e-backend` 本地／遠端皆為 `72c26ff`。沿用 `origin=https://github.com/nn310831/Project_Ai_judge.git`，建立本批 `feature/e2e-ui-foundation`；不另建 repository、不合併 main、不改寫歷史。
+- 原有七個使用者修改保持不動且不納入本批：`.env.example`、`.gitignore`、`CODEX_IMPLEMENTATION_PLAN.md`、`ai_judge/phase1/generation.py`、`ai_judge/phase1/sampling.py`、`ai_judge/storage/repository.py`、`tests/unit/test_storage.py`。使用者忽略的 E2E 計畫文件不強制加入 Git。
+- 本批僅新增 `frontend/` 並更新 README／本文件。沒有修改後端演算法、API、資料契約、migration、研究規則或既有測試／CI。沒有實作 E2E-1C 結果分析工作台或 E2E-1D 桌面封裝。
+
+### 交付功能
+
+- React／TypeScript／Vite、固定依賴 lockfile、loopback 同源代理、HashRouter；AppShell 與繁體中文淺色研究工作台，集中 design tokens、響應式收合導覽、共用可及性表單／Dialog／狀態／loading／empty／error／分頁／進度元件。
+- 真實環境檢查、近期任務、管理 token 記憶體授權、Ollama 設定建立／選取、Judge ID 驗證及既有受保護設定 API。選取 ID 可持久化，秘密不寫網址／localStorage／sessionStorage。AffordRank 硬體／模型／正式驗收參考唯讀顯示，保留同學電腦後續設定空間。
+- 分段新建表單：全部類別傳 null、K-DPP 或成功 sampling snapshot 互斥、OpenAPI 推論參數與合併邊界、Sliding Window、逐路 mock 開關、摘要／外部付費 Judge 提醒。確認只發完整流程啟動 API，不由 UI 串接各區塊。
+- 固定 X-Job-ID 與待確認請求保存；雙擊保護、逾時／未知錯誤／409 先查原任務、明確同 ID 重試。已知入列前拒絕返回可編輯表單；不明 408／5xx 保守保存 ID。進度 completion-based 3 秒輪詢、6／12／24／30 秒退避、終止停止、離頁 abort、過期提示；無假取消功能。
+- 狀態篩選、run_id 查詢、伺服端分頁、階段／錯誤／時間／公開設定快照。已完成任務提供既有結果 API 的原始資料入口（每頁 20 筆）；完整研究分析介面留給 E2E-1C。
+- 精確解析後端生成的 64-bit seed，快照不因 JavaScript Number 而四捨五入；UI 輸入限制於安全整數並明示，後端 64-bit 範圍維持原契約。
+
+### Code Review 與修正
+
+- 檢查資料流與既有契約：實際從 OpenAPI 取得 Ollama 參數；不更改預設研究規範，模型覆寫僅影響當次 run；既有 snapshot 不夾帶新抽樣欄位。API 查詢 key 含授權 session 與資料 ID，避免換頁顯示前一任務。
+- 檢查提交、輪詢與資源釋放：提交使用同步 ref 鎖；timeout 後不換 UUID；輪詢只在前次完成後排程；清理 AbortController／timer；token 變更重建頁面狀態。原始模型文字由 React 純文字呈現。
+- 靜態檢查初次發現 `useQuery` 載入分支的 TypeScript union 缺欄位，已補一致回傳型別並通過重驗。欄位提示改用 `aria-describedby`，label 與提示分離，瀏覽器可依可見欄名定位。
+- 審查發現 64-bit seed 精度與已知 503 拒絕可能困住表單，已分別加入精確 JSON 與入列前拒絕分類；generic 408 仍保留原 ID。`top_p > 0` 採精確 exclusive 檢查，不任意縮小研究參數合法範圍。
+- 暫存瀏覽器驗證腳本曾有 selector／evaluate 參數錯誤，修正後通過；不當作產品成功紀錄。Chrome full-page screenshot 的 viewport 重設造成拼接畫面，改以穩定 viewport 截圖檢查；縮放另用 819×614 CSS px／DPR 1.25 對應 1024×768 的 125% 版面，並如實記錄驗證方式。
+
+### 實際驗證
+
+- `npm run typecheck`、`npm run lint`、`npm run build` 通過（Node 20.19.6、npm 10.8.2；Vite 8.4.1）。依賴安裝 audit 顯示 0 vulnerabilities。未新增 pytest／unittest 或永久自動化測試套件。
+- 暫存 `/tmp/ai_judge_ui_server.py` 啟動既有 FastAPI 與 `EvaluationWorker`，使用獨立 PostgreSQL 17 tmpfs 容器 `ai-judge-ui-smoke`（127.0.0.1:55433）與隨機 schema。設定／Judge store 在暫存目錄，不讀開發 `.env`，不碰開發 DB；HTTPTransport 禁止模型網路，所有推論明確 mock。
+- 實際 Chrome 驗證（暫存 `verify.mjs`）：管理 token 錯誤／正確、空狀態、模型與 Judge 設定寫入、Key 清空且不入瀏覽器儲存、null 類別、K 邊界、參數覆寫、Sliding Window、確認 Dialog／Escape 焦點回復、同時雙擊僅一個 POST、重新整理後授權與 run_id 查回、終止後無額外輪詢、原始 `<script>` 合成文字不執行。
+- 第一筆 UI run `9964bd86-4fc1-411b-8215-a50ceefb9f9b`：兩個案例、每案兩輪，succeeded、2/2；有效 temperature=0.2、top_p=0.55、num_predict=128、模型 seed=123，抽樣 seed=942。原模型設定未被覆寫。
+- 第二筆 UI run `44b9b54a-159c-46df-ab02-8f6844f66547`：沿用第一筆 sampling snapshot，確認 request 沒有 k／seed／subcategory；代理保留已由真實後端接收的 POST 回應超過 15 秒，前端逾時後 GET 同一 run，未發第二個啟動請求。
+- Production build 暫存 `edges.mjs`：網路阻斷在 POST 抵達前，重新開頁／授權後仍保持原 ID `dc2bb21d-28a9-4293-867b-e784ba98a8a8`；使用者查無後明確以原 ID／body 重試成功。4 秒延遲 GET 最大同時進行數為 1，實測相鄰請求約 7022ms／6008ms，符合完成後 3 秒排程及首次失敗 6 秒退避；過期狀態保留，恢復後讀到真實完成狀態。
+- 實際後端 409（同 ID 再送）查回成功，run `1723cb6d-c46f-4e6b-ade0-ae9fbb2cac25` 無重複資料；驗證離頁後停止查詢、狀態 URL 與 offset 分頁、401 顯示；頁面 JavaScript error 為 0。生成 seed `978551232128389216` 與原始 HTTP／資料庫完全一致。
+- 暫存 `rejections.mjs`：缺正式權重的真實 503 返回可編輯表單、未產生模型呼叫；top_p=0 被拒、極小正值保留合法；num_predict=num_ctx 定位錯誤；408 保留 ID，原 ID 重試成功。
+- 暫存 `/tmp/ai_judge_ui_db_verify.py` 直接 SQL 核對上述四個 run：各唯一、succeeded 2/2、4 輪、report_id 已保存；有效參數與大整數 seed 均與 UI／API 一致。既有後端程式未變，本批不重跑已完成的 1A 全部模型 smoke，保留既有 CI 執行驗證。
+- 已檢視 `artifacts/e2e-1b/` 的初次使用、總覽、摘要、進度、設定、斷線與縮放截圖；1280×800、1024×768、等效 125% 無整頁橫向溢出，窄視窗導覽可收合。該目錄僅合成驗證輸出且被 Git 忽略；具體紀錄為 `verification.json`、`edges.json`、`rejections.json`。
+
+### 交付與限制
+
+- README 已記錄前端啟動／build、API／worker 分工、管理 token、環境唯讀項目、UI 流程、恢復／輪詢、語義 token 位置、seed 範圍、驗證及限制。
+- 本批功能與文件待完成最終 Git 提交／Push 核對後，於下方補實際 Commit／遠端／CI 狀態。不因本批 UI 合成驗證通過而宣稱正式 AffordRank、外部模型品質、目標 OS／GPU 或桌面 WebView 已驗收。
+- 完整 E2E 整合 PR 依計畫留待四批完成；E2E-1B 交付後停止，E2E-1C／1D 不自行開始。
+
+### E2E-1B 中斷恢復與最後核對（2026-12-03）
+
+- 上次已完成實作、Code Review、靜態與合成整合驗證；最後文件摘要更新／瀏覽器核對與 Git 操作因自動核准審查用量上限而未執行，並非安全性否決。當時尚無 E2E-1B Commit／Push，不把本機完成混同遠端交付。
+- 本次確認仍在 `feature/e2e-ui-foundation`、HEAD `72c26ff`，遠端 `feature/e2e-backend` 未改變，前端分支尚未建立於遠端。完成進度首頁與模組表更新，重跑 typecheck／lint／build／diff check 全數通過；build JS 313.18 kB（gzip 99.30 kB）。
+- 補做上次尚未執行的 final-view 實際 Chrome 驗證：production build 正確顯示「正式驗收紀錄：尚未設定」與唯讀硬體設定，1024×768 無整頁橫向溢出，截圖已檢視。已通過的完整流程不重複執行，也不新增測試套件。
+- 已停止本任務的測試 API／worker、Vite dev／preview；程序退出後檢查仍有 1 個 `ui_smoke_*` schema，已透過 stop／rm 整個專用 `ai-judge-ui-smoke` 容器移除其 tmpfs 資料，不聲稱程序自行清完 schema。未動用開發 DB。

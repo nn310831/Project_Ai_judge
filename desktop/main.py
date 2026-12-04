@@ -16,7 +16,7 @@ def main(argv=None):
     from desktop.runtime import DesktopRuntime
     from desktop.settings import data_directory
 
-    parser = argparse.ArgumentParser(description="AI Judge desktop (macOS arm64 preview)")
+    parser = argparse.ArgumentParser(description="AI Judge desktop application")
     parser.add_argument("--data-dir", help="Private application data directory")
     parser.add_argument(
         "--migrate", action="store_true", help="Explicitly apply existing migrations"
@@ -59,7 +59,16 @@ def main(argv=None):
         import uvicorn
         import webview
 
-        from desktop.macos import install_close_policy, install_window_policy
+        if sys.platform == "darwin":
+            from desktop.macos import install_close_policy, install_window_policy
+
+            webview_gui = "cocoa"
+        elif sys.platform == "win32":
+            from desktop.windows import install_close_policy, install_window_policy
+
+            webview_gui = "edgechromium"
+        else:
+            raise RuntimeError("desktop_platform_not_validated")
         from desktop.server import create_desktop_app
 
         server = uvicorn.Server(
@@ -98,7 +107,7 @@ def main(argv=None):
             window.destroy()
 
         signal.signal(signal.SIGTERM, terminate)
-        webview.start(gui="cocoa", debug=False, private_mode=True)
+        webview.start(gui=webview_gui, debug=False, private_mode=True)
         return 0
     except Exception as error:
         code = str(error) if str(error).startswith("desktop_") else "desktop_launch_failed"
@@ -107,16 +116,16 @@ def main(argv=None):
         # Do not expose raw exceptions, local paths or database URLs.
         print(code, file=sys.stderr)
         try:
-            from AppKit import NSAlert
+            if sys.platform == "darwin":
+                from AppKit import NSAlert
 
-            alert = NSAlert.alloc().init()
-            alert.setMessageText_("AI Judge 無法啟動")
-            alert.setInformativeText_(
-                "已有視窗開啟，或本機設定／權限／資產需要處理。關閉重複視窗後重試；"
-                "設定與日誌位於使用者 Application Support/AI Judge。錯誤代碼：" + code
-            )
-            alert.addButtonWithTitle_("確定")
-            alert.runModal()
+                alert = NSAlert.alloc().init()
+                alert.setMessageText_("AI Judge 無法啟動")
+                alert.setInformativeText_(
+                    "已有視窗開啟，或本機設定／權限／資產需要處理。錯誤代碼：" + code
+                )
+                alert.addButtonWithTitle_("確定")
+                alert.runModal()
         except Exception:
             pass
         return 1

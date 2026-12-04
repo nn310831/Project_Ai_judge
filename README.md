@@ -841,7 +841,7 @@ TypeScript、ESLint、production build、Ruff、語法檢查及既有完整後�
 
 本機發行產物為 `dist/AI Judge.app`、`dist/AI-Judge-0.1.0-e2e1d-macos-arm64.zip` 及同名 `.zip.sha256`。解壓縮後開啟 app；不需要另開 Node、Vite、API 或本專案 worker。包含 Python、FastAPI、NumPy、非量化 Torch／Transformers、Tokenizer 與系統 WKWebView 介面。保留本 README 前述獨立 API、CLI、worker 與開發前端啟動方式。
 
-這是研究用可攜預覽包，只有 PyInstaller 本機 ad-hoc 簽章，沒有 Developer ID 簽章或 Apple notarization。下載來源與 checksum 應先核對，再依 macOS「隱私權與安全性」的個別允許開啟流程處理；不要停用整體系統保護。Windows、Intel Mac、CUDA、NF4 沒有在本機驗收，不能直接把 Mac app 複製到 Windows 使用。
+這是研究用可攜預覽包，只有 PyInstaller 本機 ad-hoc 簽章，沒有 Developer ID 簽章或 Apple notarization。下載來源與 checksum 應先核對，再依 macOS「隱私權與安全性」的個別允許開啟流程處理；不要停用整體系統保護。Windows 有獨立的建置腳本與平台啟動器，但尚未在 Windows 實機完成 WebView2、GPU 或正式模型驗收；不能把 macOS `.app` 複製到 Windows 使用。
 
 外部仍須準備 PostgreSQL 17、Ollama 與受測模型、完整本地 AffordRank 權重、Path A 的 Judge 設定／憑證；GPU driver 與系統 WebView 由 OS 提供。不自動安裝服務、下載權重或退回 mock。首發包動態載入納入 Qwen2／Qwen3 家族，團隊權重的實際架構須核對；其他架構須調整 `packaging/ai_judge.spec` 後重新在目標平台建置驗收。
 
@@ -885,3 +885,55 @@ build script 執行 `npm ci`、typecheck、lint、production build，再產生 o
 本批既有 222 項回歸通過，沒有新增測試檔案。實際隔離 PostgreSQL＋spawn worker 驗證 session、CSRF、singleton、404、重試；原生 UI 完成合成提交／結果／報告下載。乾淨發行包使用隨機微型 Qwen2、CPU float32 跑真實 scorer，4 個逐步分數與未封裝 scorer 相同，下載 JSON 與 DB 相同；受測模型與 Path A 仍為 mock。這只證明封裝推論能力，絕不是團隊正式權重驗收。原生截圖與合成驗證摘要位於忽略目錄 `artifacts/e2e-1d/`；完整結果、修正過程、Git 與未驗收項目見 PROGRESS.md。
 
 關閉不刪除尚未開始的 queued 任務；重開 worker 後可繼續執行。已進入執行且中斷／狀態不明的任務依既有中斷規則處理，不自動重送。
+
+## Windows 支援（目前為實作完成、待實機驗收）
+
+Windows 支援已加入桌面核心，但目前不能宣稱 Windows 正式驗收完成。Windows 使用獨立入口與封裝流程，不能直接執行 macOS `.app`。
+
+目前可沿用的部分包括 FastAPI、PostgreSQL、evaluation orchestrator、worker、Path A、Path B、前端 production build、mock 流程及既有 API。新增的 Windows 平台層負責 Windows 單例檔案鎖、`%LOCALAPPDATA%\AI Judge` 使用者資料目錄、WebView2 啟動、Windows 關閉確認與 PyInstaller `.exe` 封裝。硬體規格不是開始這些平台工程的前置條件；硬體資訊會在正式 CUDA／Torch／AffordRank 驗收時使用。
+
+### Windows 使用者前置條件
+
+- Windows 10 或 Windows 11 x64／arm64。
+- Python 3.12 僅在從原始碼開發或建置時需要；使用發行包不需另外安裝 Python。
+- Microsoft Edge WebView2 Runtime。這是 Windows 的外部系統元件，發行包不會偷偷下載或替使用者安裝。
+- PostgreSQL 17、Ollama、受測模型、Path A Judge 設定及完整 AffordRank 權重仍需自行準備。
+- CUDA、Torch、4-bit 量化與模型架構必須依實際 Windows GPU 另行驗證。
+
+### Windows 從原始碼啟動
+
+PowerShell：
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.lock
+Copy-Item .env.example .env
+# 編輯 .env，至少填入 AI_JUDGE_DATABASE_URL；再建立 PostgreSQL 資料庫
+alembic upgrade head
+python -m ai_judge.phase2.worker
+uvicorn ai_judge.main:app --host 127.0.0.1 --port 8000
+```
+
+開發模式仍可只啟動 API；完整 E2E 評測需要 API 與 worker 都在執行。worker 不會透過 subprocess 呼叫 CLI，也不會替你啟動 PostgreSQL、Ollama 或外部 Judge。
+
+### Windows 建置發行包
+
+建置必須在 Windows 上執行，不能在 macOS 交叉產生可驗收的 Windows `.exe`：
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r packaging\requirements-windows.lock
+python packaging\build_windows.py --revision "$(git rev-parse HEAD)"
+```
+
+成功後產生 `dist\AI Judge\AI Judge.exe`、`dist\AI-Judge-0.1.0-e2e1d-windows.zip` 及 SHA-256 檔案。啟動器的設定、資料庫遷移、mock 開關、模型路徑與 macOS 桌面版相同；Windows 資料預設寫入 `%LOCALAPPDATA%\AI Judge`。`--migrate` 仍需在備份資料庫後明確執行：
+
+```powershell
+& ".\dist\AI Judge\AI Judge.exe" --migrate
+```
+
+### Windows 驗收限制
+
+目前已完成 Windows 平台程式碼、spec、依賴鎖定、建置腳本與靜態檢查；本台 Mac 未執行 Windows WebView2 或 Windows GUI。以下項目必須在實際 Windows 電腦補驗：WebView2 顯示、單例鎖、關閉中的 worker／lease、報告下載、PostgreSQL／Ollama 連線、GPU／CUDA 不同設定、正式 AffordRank 權重及效能。完成這些項目前，Windows 支援標記為 preview，不代表正式 E2E-1 驗收通過。

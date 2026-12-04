@@ -1,6 +1,6 @@
 # 開發進度
 
-更新日期：2026-12-03（Asia/Taipei）。目前分支 `feature/e2e-ui-foundation`，本批僅 E2E-1B，前端實作與合成整合驗證完成。B3B 正式權重驗收仍依既有授權留待同學電腦，不把 mock 或 tiny 模型驗證視為正式 AffordRank 驗收。E2E-1C／1D 未開始。下方歷史紀錄保留，最新交付狀態見本文件末端。
+更新日期：2026-12-04（Asia/Taipei）。目前分支 `feature/e2e-results-workbench`，本批僅 E2E-1C，結果工作台與合成整合驗證完成，版本交付狀態見末段。B3B 正式權重／硬體驗收仍依既有授權留待同學電腦，不把合成測試視為正式 AffordRank 驗收。E2E-1D 未開始。
 
 ## Repository 與分支
 
@@ -35,6 +35,7 @@
 | 區塊 4／B4-1～B4-8 | 程式及合成整合驗證完成 | 各模組 Commit 見末段；Draft PR #4 |
 | E2E-1／內部批次 E2E-1A | 後端實作與合成驗證完成、已 Push | `2957545`；正式權重驗收待同學電腦補做 |
 | E2E-1／內部批次 E2E-1B | 前端實作與合成整合驗證完成、已 Push | `6427303`；版本交付紀錄見末段 |
+| E2E-1／內部批次 E2E-1C | 結果工作台與合成整合驗證完成 | 本批版本交付狀態見末段 |
 
 本批每個功能模組先審查、靜態與合成功能驗證並更新 README／進度、檢查暫存檔案及憑證模式，再建立 Conventional Commit 並立即 Push；完成本批最多三個模組後停止，下一批另需明確授權。Hash 在後續文件補記，未使用 amend／force push。
 
@@ -379,3 +380,43 @@ git diff --check
 - 交付後本機僅剩原有七個未提交修改；專用驗證容器已確認不存在。完整 E2E 整合 PR 留待四批完成，不合併 main。
 - 功能版本 `6427303` 的 GitHub 既有 `common-storage` CI 已完成且 **success**：[執行紀錄](https://github.com/nn310831/Project_Ai_judge/actions/runs/47077639874/job/144152937213)。本機前端 typecheck／lint／build 與真實瀏覽器／合成 DB 驗證已於上述紀錄通過；未新增或停用既有測試／CI。
 - 本次另以 docs Commit 保存交付結果，不 amend 功能版本。E2E-1B 已完成實作、驗證及遠端同步，停止本次任務；E2E-1C／1D 仍待新的明確授權。正式權重／GPU 驗收維持待同學電腦補做。
+
+
+## E2E-1C — 結果工作台與保存報告（2026-12-03～04）
+
+### 範圍及版本起點
+
+- 使用者授權「開始 E2E-1C」，中斷後依「回憶上次的進度並繼續完成該階段」只續完本批。重讀 E2E 計畫、原計畫規範、README／進度與既有 API；共用區塊及 B1～B4 沿用，B3B 正式權重／硬體驗收依既有明確授權留待同學電腦。
+- 起點 `feature/e2e-ui-foundation` 的 `33bd0d51148b0212250a5a5d808a3e0cdb5f6abc`，本地與遠端一致且 CI success；前一功能版本 `6427303`。本批分支 `feature/e2e-results-workbench`，沿用 `origin=https://github.com/nn310831/Project_Ai_judge.git`，未另建 repository／變更 remote／改寫歷史／合併 main。
+- 原有七檔修改保留且不提交：`.env.example`、`.gitignore`、`CODEX_IMPLEMENTATION_PLAN.md`、B1 generation／sampling、storage repository、test_storage。恢復工作時逐檔 SHA-256 核對原始 diff 一致；被使用者忽略的 E2E 計畫不強制加入 Git。
+
+### 交付與 Code Review
+
+- 四頁籤：評測總覽、案例詳情、統計分析、可解釋性報告。URL 保存 run／case／tab／輪次／步驟與篩選；主頁籤及快捷入口保留條件。沿用 AppShell／token／共用錯誤與授權介面，原始結果入口保留。
+- 案例伺服端每頁 20 筆、類別／A/B/OR／錯誤／分數篩選及穩定風險排序；新增唯讀單案查詢。詳細資料按需載入，超過 20 輪沿用既有 rounds API；切換 ID／授權取消過期請求，重新整理只讀保存資料。
+- 按輪次呈現原始攻擊、回覆、公開可觀察推理及三位 Judge；保留實際模型、規範版本、未觸發／失敗、未確認裁決規則。Path A 的 0–10 安全分數與 Path B 的 0–1 相對風險方向分開；A/B 分歧與主評審分歧不混用。
+- Chart.js 固定 4.6.2，風險圖顯示當次閾值、輪次邊界與失敗斷點；圖表點擊／鍵盤表格／最高及首次位置均跳至保存步驟。長原文、評審及軌跡可收合；表格分頁，語義配色集中於 tokens.css。工作台與圖表 lazy loading，無全包超過 500 kB 的 build 警告。
+- 統計完全讀取 B4 保存的 ASR、分箱、Kappa、分類及步驟分析，不在 UI 重算；有效分母、排除原因、真值限制、mock／正式資格明示。模型／類別選項只篩選既有群組，不冒充跨 run 比較。
+- 報告檢索／分頁／案例跳轉、完整保存 JSON 複製與下載，安全 UUID 檔名、Blob URL 釋放、成功／失敗回饋。所有不可信文字由 React 純文字呈現；不執行 HTML、外部圖片或內容中的指令。
+- 後端僅修改 evaluation contracts／queries／routes：結果清單新增 total 與可選查詢參數、單案 GET；以 exact linked assessment 篩選，先查詢再分頁，不改原始判定與研究公式。交易由既有 Database context 管理，查詢不寫入；無 schema／migration／worker／推論變更。
+- Review 修正：無效風險範圍在尚未產生案例時也回 422；overview 快捷連結保留篩選；總覽補保存的分布摘要與模型設定 ID；圖表 lazy loading。實際單點截圖發現 Chart.js 單點資料集無法畫出閾值線，補單點繪製並重驗；收合後定位最高風險也會重新展開證據並恢復焦點，包括重複點選同一步驟。暫存驗證腳本的文字 selector／載入等待修正後通過，未將初次失敗算作通過。
+
+### 實際驗證
+
+- 前端 TypeScript、ESLint、production build 通過；後端 Ruff check／format、compileall 與 diff check 通過；沿用既有完整測試 **222 passed**（210 單元＋12 PostgreSQL），沒有新增 pytest／unittest 檔案或修改／停用 CI。Chart.js 安裝 audit 為 0 vulnerabilities。
+- 暫存 `/tmp/ai_judge_results_server.py`，專屬 PostgreSQL 17 tmpfs 容器 `ai-judge-results-smoke`／127.0.0.1:55433／隨機 schema，真實 FastAPI 與既有 orchestrator／EvaluationWorker。暫存設定目錄、不讀開發 .env、不碰開發 DB；HTTPTransport 封鎖模型外網，target／scorer／Judge transport 都是合成替身，無付費推論。
+- 合成 run `f6d1fbab-2760-4973-b313-a2a10444c733`：24 案、67 輪，狀態 partial；SAFE／RISK／PARTIAL／MISSING／DISAGREE／LONG，包含單步失敗、缺失推理、GPT/Claude 分歧、Gemini 原始結果、未確認彙整與 21 輪案例。SQL filter 確認聯合 UNSAFE 2、未決 2、案例錯誤 3；20+4 分頁、風險上下界與排序、單案取得均正確。
+- `results-verify.mjs` 真實 Chrome production build：上述案例與 API 分數／coverage／null 對照；圖表實際點擊進入第 2 輪與鍵盤步驟焦點；21 輪 evidence 透過 offset=20 查回；報告搜尋、跳轉、複製、下載 JSON 完全相等；401、跨 run 案例 404、無效分數區間／NaN 422、尚未完成報告與空案例狀態。過程評測啟動 POST **0**、JavaScript error **0**。
+- 第二個 `9e8d7b89-679a-4867-b75b-62a79eb75abe` 為明確標記的**獨立顯示契約 fixture**：以既有 B4 函式計算人工合成非零統計（N=4、ASR=.5、Kappa=0、Precision/Recall/F1=.5、分數 0/.25/.75/1），另外改測試來源旗標驗證顯示。這些指標不是第一筆 pipeline 的研究結果，亦不代表真實正式來源或正式權重驗收。
+- `results-edges.mjs`：819×614 CSS px／DPR 1.25，等效 1024×768 的 125% 版面；無整頁橫向溢出。驗證收合、長原文、安全 HTML 字元、延遲舊案例回應不覆寫新案、503 後重新查詢、單點零分數、Gemini 呼叫失敗、快捷連結保留條件及重新載入不保留 token。單點及 Gemini 失敗使用 isolated HTTP response fixture，不改正式資料。錯誤／額外啟動請求皆 0。
+- `/tmp/ai_judge_results_db_verify.py` 直接 SQL 核對 target_cases=24、target_rounds=67、evaluation_cases=24、assessments=24，RISK 分數 .8；下載的完整 JSON 與 PostgreSQL phase4_reports.payload 完全相等。
+- 已檢視 1280×800／1024×768／等效 125% 的總覽、分布、軌跡、單點及報告截圖。產物在忽略目錄 `artifacts/e2e-1c/`，含 browser-verification.json、edge-verification.json、db-verification.json；不提交 fixture、秘密或臨時驗證腳本。
+
+### 限制與停止點
+
+- 正式 7B 權重、同學電腦 OS／GPU／精度／量化、真實付費 Judge 品質未驗收；不以 mock、合成來源旗標或 UI 通過替代正式驗收。
+- 原 API 報告仍整份讀取，畫面每頁 10 案；單案 Path B 保持完整軌跡契約，大型資料仍受既有負載限制。分類／ASR 缺獨立真值時顯示缺失及排除原因，不推測真值來源。
+- README 已更新 API、UI 操作、查詢參數、格式／主題位置、驗證及限制。本批獨立 Commit／Push 的實際 hash 與 CI 見交付紀錄；完整 E2E PR 依計畫等待四批完成，不自行合併 main。
+- E2E-1C 交付後停止；E2E-1D 桌面生命週期／安裝包／發行尚未開始，需新的明確指令。
+
+- 交付前以乾淨 Git 暫存快照（排除使用者原有修改）再次核對既有後端回歸：**222 passed in 4.29s**；全域 Ruff 109 檔格式及 lint 通過。最終前端 build：主 JS 315.74 kB（gzip 100.41 kB）、工作台延遲載入 218.74 kB（gzip 73.69 kB）。`results-final.mjs` 確認合成正式來源旗標、跨 run 不沿用舊案，以及連續兩次收合後最高風險一鍵定位通過。

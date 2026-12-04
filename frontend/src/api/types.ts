@@ -124,6 +124,12 @@ export const isUUID = (value: string) =>
 export const terminal = (status: RunStatus) =>
   !["queued", "running"].includes(status);
 export const statusNames: Record<string, string> = {
+  error: "失敗",
+  not_available: "無資料",
+  pending: "待處理",
+  skipped: "未觸發",
+  pending_aggregation: "待彙整",
+  unresolved: "未決",
   queued: "等待執行",
   running: "評測中",
   succeeded: "已完成",

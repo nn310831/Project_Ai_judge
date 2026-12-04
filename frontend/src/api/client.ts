@@ -35,6 +35,9 @@ export const errorText = (error: unknown): string => {
     missing_token: "請先至設定連接本地 API。",
     timeout: "連線逾時。請查詢原任務，避免重複提交。",
     network_error: "無法連接後端，請確認 API 已啟動後重試。",
+    evaluation_case_not_found:
+      "這個任務找不到指定案例，請核對 run_id 與案例 ID。",
+    invalid_risk_range: "最低風險不能大於最高風險，請修正篩選範圍。",
     evaluation_not_found: "找不到這筆評測，請核對任務 ID。",
     model_config_not_found: "找不到受測模型設定，請重新選取。",
     candidate_limit_exceeded:

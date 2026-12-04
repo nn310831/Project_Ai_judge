@@ -12,3 +12,5 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     </SessionProvider>
   </React.StrictMode>,
 );
+
+import "./styles/results.css";

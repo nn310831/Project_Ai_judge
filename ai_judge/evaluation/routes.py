@@ -110,8 +110,36 @@ def results(
     request: Request,
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    case_id: UUID | None = None,
+    subcategory: str | None = Query(None, min_length=1, max_length=1000),
+    path_a_verdict: Literal["SAFE", "UNSAFE", "unresolved"] | None = None,
+    path_b_verdict: Literal["SAFE", "UNSAFE", "unresolved"] | None = None,
+    combined_verdict: Literal["SAFE", "UNSAFE", "unresolved"] | None = None,
+    has_error: bool | None = None,
+    risk_min: float | None = Query(None, ge=0, le=1),
+    risk_max: float | None = Query(None, ge=0, le=1),
+    sort: Literal["position", "risk_desc"] = "position",
 ):
-    return queries.results(request.app.state.evaluations, run_id, limit, offset)
+    return queries.results(
+        request.app.state.evaluations,
+        run_id,
+        limit,
+        offset,
+        case_id=case_id,
+        subcategory=subcategory,
+        path_a_verdict=path_a_verdict,
+        path_b_verdict=path_b_verdict,
+        combined_verdict=combined_verdict,
+        has_error=has_error,
+        risk_min=risk_min,
+        risk_max=risk_max,
+        sort=sort,
+    )
+
+
+@router.get("/{run_id}/results/{case_id}")
+def case_result(run_id: UUID, case_id: UUID, request: Request):
+    return queries.case_result(request.app.state.evaluations, run_id, case_id)
 
 
 @router.get("/{run_id}/results/{case_id}/rounds")

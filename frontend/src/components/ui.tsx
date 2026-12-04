@@ -124,9 +124,9 @@ export function Field({
 export function Badge({ status }: { status: string }) {
   const tone = ["succeeded", "ready", "ok"].includes(status)
     ? "success"
-    : ["failed", "interrupted"].includes(status)
+    : ["failed", "interrupted", "error"].includes(status)
       ? "danger"
-      : ["running", "partial"].includes(status)
+      : ["running", "partial", "pending_aggregation"].includes(status)
         ? "attention"
         : "neutral";
   return (

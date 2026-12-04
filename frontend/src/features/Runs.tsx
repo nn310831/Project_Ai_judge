@@ -284,18 +284,18 @@ function RunDetail({ id }: { id: string }) {
               ))}
             </ol>
           </section>
-          {terminal(run.status) && (
-            <section className="panel result-entry">
-              <div>
-                <h2>已保存的結果</h2>
-                <p>
-                  可開啟既有 API 的原始案例資料（每頁 20
-                  筆）。分析工作台、指標圖表與報告介面於 E2E-1C 提供。
-                </p>
-              </div>
-              <Button onClick={() => setRaw(true)}>查看結果資料</Button>
-            </section>
-          )}
+          <section className="panel result-entry">
+            <div>
+              <h2>已保存的結果</h2>
+              <p>可查看逐輪證據、雙軌判定、統計指標與已保存報告。</p>
+            </div>
+            <div className="actions">
+              <Link className="button primary" to={`/runs/${id}/results`}>
+                開啟結果工作台
+              </Link>
+              <Button onClick={() => setRaw(true)}>原始結果資料</Button>
+            </div>
+          </section>
           <section className="panel">
             <h2>本次設定快照</h2>
             <dl className="facts">

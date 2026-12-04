@@ -89,6 +89,7 @@ class RunPage(Contract):
 
 
 class ResultPage(Contract):
+    total: int = Field(default=0, ge=0)
     items: list[dict]
     limit: int
     offset: int

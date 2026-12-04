@@ -21,12 +21,15 @@ LOCK_KEY = 7142301001
 
 
 class EvaluationWorker:
-    def __init__(self, orchestrator):
+    def __init__(self, orchestrator, *, stop_event=None):
         self.service = orchestrator
         self.repository = orchestrator.repository
         self.owner = uuid4()
+        self.stop_event = stop_event
 
     def run_once(self, identifier=None):
+        if self.stop_event is not None and self.stop_event.is_set():
+            return False
         database = self.service.database
         with database.engine.connect() as lock:
             if (
@@ -64,6 +67,8 @@ class EvaluationWorker:
                         return
 
             def guard():
+                if self.stop_event is not None and self.stop_event.is_set():
+                    raise KeyboardInterrupt
                 if lost.is_set():
                     raise EvaluationError("evaluation_worker_connection_lost", 503)
                 configuration["model_loaded"] = self.service.path_b.scorers.is_loaded

@@ -22,7 +22,7 @@ const ResultsWorkbench = lazy(() =>
 );
 
 function AppShell() {
-  const { api, connected } = useSession();
+  const { api, connected, desktop } = useSession();
   const location = useLocation();
   const [menu, setMenu] = useState(false);
   const health = useQuery(
@@ -79,7 +79,7 @@ function AppShell() {
           <Icon name="shield" />
           <strong>本地研究工作區</strong>
           <p>評測紀錄保存於本地資料庫。外部 Judge 依所選設定呼叫。</p>
-          <small>E2E · 前端開發版</small>
+          <small>{desktop ? "E2E · 桌面預覽版" : "E2E · 前端開發版"}</small>
         </div>
       </aside>
       <div className="workspace">

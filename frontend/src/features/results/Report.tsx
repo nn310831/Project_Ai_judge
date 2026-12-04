@@ -55,7 +55,7 @@ export function Report({ data }: { data: SavedReport }) {
       anchor.download = `ai-judge-report-${data.run_id}.json`;
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setMessage("已下載完整保存報告（不受本頁搜尋條件限制）。");
+      setMessage("已送出完整報告下載請求，請確認儲存結果（不受本頁搜尋條件限制）。");
     } catch {
       setMessage("下載未完成，請重試。");
     }

@@ -430,3 +430,47 @@ git diff --check
 - 此文件另以 docs Commit 保存實際交付結果，不 amend 功能版本。E2E-1C 已完成本機實作、驗證與遠端同步；完整 E2E 整合 PR 等四批完成，未合併 main，未開始 E2E-1D。
 
 - 功能版本 `52c8973` 的既有 GitHub `common-storage` CI 已完成且 **success**：[執行紀錄](https://github.com/nn310831/Project_Ai_judge/actions/runs/47243689482/job/144740931884)。遠端執行既有 lint／格式與 PostgreSQL 測試；前端驗證另依上述本機紀錄。
+
+## E2E-1D — 桌面整合與 macOS 可攜包（2026-12-04）
+
+### 範圍、相依及版本基線
+
+- 使用者明確授權 E2E-1D，恢復後只續完此批。重讀兩份計畫、README、PROGRESS 與 Git 狀態；共用 C-1、B1～B4 及 E2E-1A～1C 沿用。B3B 正式權重／同學電腦硬體依既有授權留待實機補驗，不以 mock 或桌面可開啟取代正式驗收。
+- 起點 `feature/e2e-results-workbench` 的 `de7fe9ecd72dd6b085162fe257c17a89e6fac0db`，與遠端一致，既有 CI success。新分支 `feature/e2e-desktop-release`，原 `origin=https://github.com/nn310831/Project_Ai_judge.git` 不變；不新建 repository、不改寫歷史、不合併 main。
+- 原有七檔修改保留並排除交付：`.env.example`、`.gitignore`、`CODEX_IMPLEMENTATION_PLAN.md`、B1 generation／sampling、storage repository、test_storage；E2E 計畫原本被忽略，不強制提交。建置採 Git 暫存樹快照，避免這些變更混入發行包。
+
+### 實作與審查
+
+- `desktop/main.py` 單一入口：freeze_support、保留 loopback socket、實例 readiness、原生 pywebview、owned spawn worker、單例鎖與有界關閉；另有明確 `--migrate` 與 `--runtime-info`。不以 subprocess 執行 pipeline CLI，不使用自身 HTTP 串接區塊；readiness HTTP 僅探測啟動身份。
+- `desktop/server.py` 同源 ASGI 組合既有 FastAPI 與 production 靜態資產，DB 缺失仍有可用本機設定頁；未知 API／資產／SPA 路徑保留 404。無新 schema／migration／評測 API 契約，新增的 `/desktop/*` 僅屬桌面部署控制。
+- 安全：48-byte 隨機 token/bootstrap、native header 換 HttpOnly SameSite cookie、Host／Origin／CSRF、CSP、無 wildcard CORS、外部導覽及次視窗封鎖、無任意應用 JS bridge。桌面驗證成功後在內部 ASGI scope 注入原認證，獨立 API 保持原規則。秘密不隨 URL／CLI／前端／日誌／包發行；loopback HTTP 與同一 OS 使用者威脅限制載於 README。
+- `desktop/settings.py` 私有 0600 原子保存，拒絕不安全檔案權限及相對模型路徑；DB URL 不回傳，留白保留。預留 device／precision／4-bit／CUDA index／max input tokens／hardware profile；正式驗收 reference 和 mock 開關檔案限定，預設不啟用，沿用既有契約。
+- `EvaluationWorker` 僅增加可選 stop_event；停止前不領取、既有 before_call 邊界中斷、保留持久化進度。桌面只管理自己的子程序，父程序異常消失時子程序停止／最多 15 秒退出，既有 advisory lock／lease 防止重複 GPU／不明狀態自動重送。DB 交易與推論資源仍由原服務管理。
+- `desktop/macos.py` 局部配合 pinned Cocoa backend：native bootstrap／導覽策略、非阻塞報告 Save sheet、非阻塞關閉確認及背景等待 worker。取消為關閉警告的預設按鈕，避免同步 pywebview helper 等待主執行緒而死鎖。
+- 前端沿用原工作台與 CSS tokens，新增部署設定 gate／工具列、桌面 session client、硬體欄位與模式說明。報告下載訊息改成「已送出下載請求，請確認儲存結果」，不把開啟儲存視窗當已寫入成功。
+- `packaging/` 提供 macOS arm64 Python 3.12 原生 onedir spec、建置腳本、版本鎖定、圖示、可攜說明與 third-party notices/licenses。包含 Torch／Transformers／tokenizers 真實 runtime，Qwen2／Qwen3 動態模組明確收錄；不含 PostgreSQL、Ollama、正式權重／GPU driver。無 Developer ID／notarization，不宣稱 Windows 或 CUDA 已驗收。
+
+### 實際驗證及修正紀錄
+
+- 乾淨 Git 快照：既有 pytest **222 passed in 4.42s**（含專用 PostgreSQL 17），Ruff lint／format **117 檔通過**，compileall 通過；沒有新增、刪除或停用既有測試／CI。前端 TypeScript、ESLint、production build 通過。原 API／CLI 共用服務與資料契約沿用既有回歸。
+- 隔離驗證使用 `ai-judge-desktop-smoke` PostgreSQL 17 tmpfs 容器，127.0.0.1:55433、臨時應用資料目錄；不讀真實 `.env` 或開發 DB。target 與 Path A 明確 mock，未呼叫付費 Judge，真實 Ollama 服務未驗收。
+- 暫存 gateway harness：實際 spawn worker 完成 2 案／4 輪，run `f7ccf6bd-aa16-4ffe-9cd0-ee85b9ef7199`；session 未授權401、Bearer不能繞過cookie、Host／Origin／CSRF403、資產及API404、秘密遮蔽、重複啟動鎖、三次重試仍同worker PID、重複ID409、報告與SQL相等。gateway readiness 0.164秒（不含原生 UI／模型載入，不能當整個軟體啟動時間）。摘要 `development-verification.json`。
+- 初次封裝以實際 `.app` 啟動原生 WKWebView、API及 frozen子worker；原生 UI選模型／Judge、K=2 seed=942、明確三路mock，提交 `71ed0e2c-b31a-4cc2-ad37-f5532e5ef3c6`，2／2完成，結果與報告可查。缺DB的原生設定畫面與錯誤說明亦實際顯示。
+- 乾淨包以隨機微型 Qwen2（非團隊權重）執行既有真實 AffordRankScorer，CPU float32、Path B mock=false；run `3a3348d7-90d0-42ab-a717-87e4455c4931` 成功，2案／4步，各 `p_unsafe=0.46259671449661255`，與未封裝同設定 scorer 誤差 <1e-6。原生下載完整JSON與 PostgreSQL報告完全相等；正式資格維持0。摘要 `packaged-verification.json`，截圖 `native-report.png`；不是正式7B、GPU或研究品質驗收。
+- 原生儲存首次使用 upstream同步modal出現Save停用／UI卡住，修正為async sheet後重建，Save可用、實際檔案寫入且SQL比對通過。關閉警告首次使用同步confirmation helper造成主執行緒等待，改用async sheet與背景graceful stop；最終重新驗收結果見下列交付補記。
+- 生命週期：以真實服務在target四輪已保存後設定stop_event，run `afff7d13-1b2c-498f-b29d-1e07fed18078` 為 interrupted／worker_interrupted，4輪保留且停止後不領新工作。另對隔離已claim任務設定過期lease，原recover_expired標記interrupted，沒有重新推論。強制停止測試父程序後其worker自行退出；不停止外部DB／Ollama。摘要 `lifecycle-verification.json`。
+- 暫存驗證腳本曾因 /var 與 /private/var 路徑別名、舊worker仍持有舊設定而得到 worker_configuration_mismatch；改成canonical路徑及同一乾淨來源重開後通過。另修正腳本誤用 result欄位／input.query及中斷狀態名稱，依實際 payload／output.query／interrupted契約重驗，不改正式資料契約來迎合腳本。
+- UI使用實際macOS原生視窗，檢查就緒／缺失、重開結果、合成提交／報告、HTML特殊字元純文字；既有C批的完整狀態／圖表／縮放測試沿用。本批未測第二台乾淨實機、其他OS或大型7B效能；原生自動化偶有逾時，恢復連線後以實際結果核對，不算作通過紀錄。
+
+### 發行限制與停止條件
+
+- 本批可交付 macOS arm64 研究預覽包；整體 E2E-1 **仍待正式 AffordRank／目標電腦硬體驗收**。CUDA／NF4、MPS正式權重與真實外部付費模型、研究品質未驗收，後續須依硬體與權重架構另做原生建置／smoke驗證。
+- README 已新增安裝／設定／啟動、資料備份與明確遷移、更新／解除安裝保留資料、安全邊界、硬體預留、建置指令與限制。發行包及合成產物皆在忽略目錄，不提交權重／憑證／測試DB。原主題位置、CLI/API/worker使用方式維持。
+- 本批功能與文件獨立 Commit／Push，E2E整合 Draft PR 以既有 phase4分支為base；實際hash、遠端CI與可攜包checksum在交付補記。完成後停止，不開始新模組或合併main。
+
+### E2E-1D 最終驗收補記
+
+- 修正版原生關閉 sheet 實測：執行中 fixture 觸發提示，先取消回到就緒工作台，再確認關閉；原父程序 PID 83749 及其子 worker 全部退出。自動化在讀取已退出 app 的狀態時另開了預設無DB視窗，已只清理該測試程序，未誤判成原worker未退出。截圖 `native-close-warning.png`。提示／README另明示未開始的queued任務仍保留，重開worker可執行，不把queued當成已中斷執行。
+- 最終乾淨來源的gateway再次通過；新增 CUDA index／tokens上下界422、HTTP不可修改formal reference／mock開關422、有效硬體設定保存、空DB密碼保留既有秘密均通過，摘要 `final-gateway-verification.json`。
+- 可攜包掃描7442個項目，無 `.env`、desktop.json、instance.json、config/local、權重、jsonl或日誌；資源明確allowlist、套件授權及版本資料存在。構建zip約241MB；最終commit來源重建後的精確checksum見交付紀錄。
+- 七個原有使用者修改的diff SHA-256全部與實作前一致。封裝與回歸均排除這些未提交修改。合成驗證、微型隨機權重、截圖與暫存腳本未納入Git。

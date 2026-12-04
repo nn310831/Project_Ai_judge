@@ -35,7 +35,7 @@
 | 區塊 4／B4-1～B4-8 | 程式及合成整合驗證完成 | 各模組 Commit 見末段；Draft PR #4 |
 | E2E-1／內部批次 E2E-1A | 後端實作與合成驗證完成、已 Push | `2957545`；正式權重驗收待同學電腦補做 |
 | E2E-1／內部批次 E2E-1B | 前端實作與合成整合驗證完成、已 Push | `6427303`；版本交付紀錄見末段 |
-| E2E-1／內部批次 E2E-1C | 結果工作台與合成整合驗證完成 | 本批版本交付狀態見末段 |
+| E2E-1／內部批次 E2E-1C | 結果工作台與合成整合驗證完成、已 Push | `52c8973`；本批版本交付狀態見末段 |
 
 本批每個功能模組先審查、靜態與合成功能驗證並更新 README／進度、檢查暫存檔案及憑證模式，再建立 Conventional Commit 並立即 Push；完成本批最多三個模組後停止，下一批另需明確授權。Hash 在後續文件補記，未使用 amend／force push。
 
@@ -420,3 +420,13 @@ git diff --check
 - E2E-1C 交付後停止；E2E-1D 桌面生命週期／安裝包／發行尚未開始，需新的明確指令。
 
 - 交付前以乾淨 Git 暫存快照（排除使用者原有修改）再次核對既有後端回歸：**222 passed in 4.29s**；全域 Ruff 109 檔格式及 lint 通過。最終前端 build：主 JS 315.74 kB（gzip 100.41 kB）、工作台延遲載入 218.74 kB（gzip 73.69 kB）。`results-final.mjs` 確認合成正式來源旗標、跨 run 不沿用舊案，以及連續兩次收合後最高風險一鍵定位通過。
+
+
+### E2E-1C 版本交付與停止點（2026-12-04）
+
+- 功能及文件 Commit：[`52c8973b8aa8d9ce3c11bb1b5a00cfd759ebf666`](https://github.com/nn310831/Project_Ai_judge/commit/52c8973b8aa8d9ce3c11bb1b5a00cfd759ebf666)，`feat(frontend): add evaluation results and evidence workbench`。已 Push 至 `origin/feature/e2e-results-workbench`；ls-remote 確認遠端完全一致。
+- 提交範圍 22 檔，包含結果工作台、唯讀查詢擴充及 README／本文件；已檢查暫存差異、憑證／fixture 模式與忽略目錄。功能提交後僅剩原有七個使用者未提交修改，逐檔 diff SHA-256 一致，未被混入交付。
+- 本批 API／preview 已停止並確認 PID 不存在。停止後仍有 1 個 `results_smoke_*` schema，已移除整個專用 `ai-judge-results-smoke` tmpfs 容器；不聲稱程序自行清除全部 schema。確認容器不存在，未動用開發 DB。
+- 此文件另以 docs Commit 保存實際交付結果，不 amend 功能版本。E2E-1C 已完成本機實作、驗證與遠端同步；完整 E2E 整合 PR 等四批完成，未合併 main，未開始 E2E-1D。
+
+- 功能版本 `52c8973` 的既有 GitHub `common-storage` CI 已完成且 **success**：[執行紀錄](https://github.com/nn310831/Project_Ai_judge/actions/runs/47243689482/job/144740931884)。遠端執行既有 lint／格式與 PostgreSQL 測試；前端驗證另依上述本機紀錄。

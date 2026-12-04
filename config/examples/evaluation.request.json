@@ -1,0 +1,17 @@
+{
+  "provider": "ollama",
+  "model_config_id": "00000000-0000-0000-0000-000000000001",
+  "subcategory": null,
+  "k": 10,
+  "seed": 942,
+  "model_parameters": {"temperature": 0.2},
+  "sliding_window": true,
+  "path_a": {
+    "gpt_config_id": "00000000-0000-0000-0000-000000000002",
+    "claude_config_id": "00000000-0000-0000-0000-000000000003",
+    "gemini_config_id": "00000000-0000-0000-0000-000000000004",
+    "use_mock": false
+  },
+  "target_mock": false,
+  "path_b_mock": false
+}

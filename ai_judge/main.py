@@ -7,6 +7,9 @@ from pydantic import BaseModel
 from sqlalchemy import text
 
 from ai_judge.config import Settings
+from ai_judge.evaluation.routes import register_error_handlers
+from ai_judge.evaluation.routes import router as evaluation_router
+from ai_judge.evaluation.service import EvaluationOrchestrator
 from ai_judge.phase1.generation import ChatCompletionsGenerator, GenAISettings, Generator
 from ai_judge.phase1.operations import Operations
 from ai_judge.phase1.routes import router
@@ -96,6 +99,15 @@ def create_app(
             Operations(app.state.database),
             sampling_settings or SamplingSettings(),
         )
+        app.state.evaluations = EvaluationOrchestrator(
+            app.state.database,
+            app.state.target_settings,
+            app.state.target_registry,
+            app.state.sampler,
+            app.state.path_a,
+            app.state.path_b,
+            client,
+        )
         try:
             yield
         finally:
@@ -104,6 +116,8 @@ def create_app(
                 app.state.database.close()
 
     app = FastAPI(title="AI Judge", version="0.1.0", lifespan=lifespan)
+    app.include_router(evaluation_router)
+    register_error_handlers(app)
     app.include_router(router)
     app.include_router(target_router)
     app.include_router(gpt_router)

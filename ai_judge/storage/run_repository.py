@@ -13,7 +13,9 @@ class RunRepository:
     def __init__(self, connection: sa.Connection):
         self.connection = connection
 
-    def enqueue(self, run_id: UUID, load_id: UUID, payload: dict) -> bool:
+    def enqueue(
+        self, run_id: UUID, load_id: UUID, payload: dict, *, owner: UUID | None = None
+    ) -> bool:
         if self.connection.dialect.name == "postgresql":
             from sqlalchemy.dialects.postgresql import insert
         else:
@@ -25,7 +27,11 @@ class RunRepository:
                 id=run_id,
                 load_id=load_id,
                 payload=payload,
-                status="queued",
+                status="running" if owner else "queued",
+                owner=owner,
+                lease_expires_at=(datetime.now(UTC) + timedelta(seconds=LEASE_SECONDS))
+                if owner
+                else None,
                 total_cases=len(samples),
             )
             .on_conflict_do_nothing(index_elements=["id"])

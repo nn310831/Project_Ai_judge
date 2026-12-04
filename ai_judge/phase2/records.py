@@ -24,7 +24,9 @@ class RunService:
         self.database, self.settings = database, settings
         self.loader = LoadingService(database, settings, registry)
 
-    def submit(self, request: TestRequest, run_id: UUID | None = None) -> UUID:
+    def submit(
+        self, request: TestRequest, run_id: UUID | None = None, *, owner: UUID | None = None
+    ) -> UUID:
         loaded = self.loader.get(request.load_id)
         self.loader.configurations.validate_endpoint(loaded.configuration)
         self.loader.registry.resolve(loaded.configuration.provider)
@@ -46,7 +48,9 @@ class RunService:
             "max_attempts_per_round": 1,
         }
         with self.database.transaction() as connection:
-            if not RunRepository(connection).enqueue(identifier, request.load_id, payload):
+            if not RunRepository(connection).enqueue(
+                identifier, request.load_id, payload, owner=owner
+            ):
                 raise TargetError("run_id_exists", 409)
         return identifier
 

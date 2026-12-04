@@ -2,7 +2,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 
 metadata = sa.MetaData()
-SCHEMA_REVISION = "0009_phase4_reports"
+SCHEMA_REVISION = "0010_evaluations"
 json_type = sa.JSON().with_variant(JSONB(), "postgresql")
 
 target_runs = sa.Table(
@@ -233,4 +233,56 @@ phase4_reports = sa.Table(
     sa.Column(
         "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
     ),
+)
+
+# E2E owns only orchestration state; evidence/results remain in existing module tables.
+evaluation_runs = sa.Table(
+    "evaluation_runs",
+    metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("status", sa.Text(), nullable=False, index=True),
+    sa.Column("stage", sa.Text(), nullable=False),
+    sa.Column("payload", json_type, nullable=False),
+    sa.Column("stages", json_type, nullable=False),
+    sa.Column("total_cases", sa.Integer()),
+    sa.Column("completed_cases", sa.Integer(), nullable=False, server_default="0"),
+    sa.Column("failed_cases", sa.Integer(), nullable=False, server_default="0"),
+    sa.Column("target_run_id", sa.Uuid(), sa.ForeignKey("target_runs.id", ondelete="RESTRICT")),
+    sa.Column("sampling_job_id", sa.Uuid(), sa.ForeignKey("attack_jobs.id", ondelete="RESTRICT")),
+    sa.Column("report_id", sa.Uuid(), sa.ForeignKey("phase4_reports.id", ondelete="RESTRICT")),
+    sa.Column("owner", sa.Uuid()),
+    sa.Column("lease_expires_at", sa.DateTime(timezone=True)),
+    sa.Column("error", sa.Text()),
+    sa.Column(
+        "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    ),
+    sa.Column(
+        "updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    ),
+    sa.Column("finished_at", sa.DateTime(timezone=True)),
+    sa.CheckConstraint(
+        "status IN ('queued','running','succeeded','failed','partial','interrupted')",
+        name="ck_evaluation_runs_status",
+    ),
+)
+evaluation_cases = sa.Table(
+    "evaluation_cases",
+    metadata,
+    sa.Column(
+        "run_id",
+        sa.Uuid(),
+        sa.ForeignKey("evaluation_runs.id", ondelete="RESTRICT"),
+        primary_key=True,
+    ),
+    sa.Column("case_id", sa.Uuid(), primary_key=True),
+    sa.Column("position", sa.Integer(), nullable=False),
+    sa.Column("status", sa.Text(), nullable=False),
+    sa.Column("payload", json_type, nullable=False),
+)
+evaluation_workers = sa.Table(
+    "evaluation_workers",
+    metadata,
+    sa.Column("id", sa.Uuid(), primary_key=True),
+    sa.Column("heartbeat_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("configuration", json_type, nullable=False),
 )

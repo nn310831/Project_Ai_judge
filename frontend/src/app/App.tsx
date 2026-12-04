@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   HashRouter,
   Link,
@@ -9,11 +9,17 @@ import {
 } from "react-router-dom";
 import { useSession } from "./session";
 import { useQuery } from "../api/useQuery";
-import { Button, EmptyState, Icon } from "../components/ui";
+import { Button, EmptyState, Icon, Loading } from "../components/ui";
 import { Overview } from "../features/Overview";
 import { Settings } from "../features/Settings";
 import { NewEvaluation } from "../features/NewEvaluation";
 import { History, RunPage } from "../features/Runs";
+
+const ResultsWorkbench = lazy(() =>
+  import("../features/results/Workbench").then((module) => ({
+    default: module.ResultsWorkbench,
+  })),
+);
 
 function AppShell() {
   const { api, connected } = useSession();
@@ -111,6 +117,14 @@ function AppShell() {
             <Route path="/new" element={<NewEvaluation />} />
             <Route path="/runs" element={<History />} />
             <Route path="/runs/:id" element={<RunPage />} />
+            <Route
+              path="/runs/:id/results"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <ResultsWorkbench />
+                </Suspense>
+              }
+            />
             <Route
               path="*"
               element={

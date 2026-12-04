@@ -1,6 +1,6 @@
 # AI Judge 研究評測工作台
 
-依據 [實作計畫](CODEX_IMPLEMENTATION_PLAN.md) 分區塊交付。共同區塊 C-1、區塊 1 與區塊 2 的全部模組已實作（下方列出 API）。區塊 3 已完成 B3A-1～5（完整 Path A；未確認的彙整規則保留待確認）；B3B 程式與合成驗證已就緒，但團隊正式 AffordRank 權重與可用硬體尚未就緒，依計畫不標記為正式驗收完成。區塊 4 已完成程式與合成驗證；E2E-1A 後端整合已實作，正式 AffordRank 權重驗收依使用者授權留待同學電腦補做。E2E-1B 前端基礎／設定／啟動與進度介面已實作並通過合成整合驗證；E2E-1C 結果工作台與 E2E-1D 桌面打包尚未開始。
+依據 [實作計畫](CODEX_IMPLEMENTATION_PLAN.md) 分區塊交付。共同區塊 C-1、區塊 1 與區塊 2 的全部模組已實作（下方列出 API）。區塊 3 已完成 B3A-1～5（完整 Path A；未確認的彙整規則保留待確認）；B3B 程式與合成驗證已就緒，但團隊正式 AffordRank 權重與可用硬體尚未就緒，依計畫不標記為正式驗收完成。區塊 4 已完成程式與合成驗證；E2E-1A 後端整合已實作，正式 AffordRank 權重驗收依使用者授權留待同學電腦補做。E2E-1B 前端基礎／設定／啟動與進度介面已實作並通過合成整合驗證；E2E-1C 結果工作台、逐步風險、統計與報告介面已實作並通過合成整合驗證；E2E-1D 桌面打包尚未開始。
 
 ## 安裝與啟動
 
@@ -132,7 +132,7 @@ GitHub Actions 在功能分支 push 及 PR 執行 lint、格式檢查與完整 P
 
 `.env`、私有設定 `config/local/`、`secrets/`、`data/`、`artifacts/`、日誌、權重與 `.venv/` 已忽略。真實資料與憑證應置於上述路徑或環境變數；每次提交仍需人工檢查，不能僅依賴副檔名規則。
 
-尚未完成：B3B 正式 7B 權重實機驗收與 E2E-1B～1D；區塊 4 程式介面已實作，正式統計仍受上游 AffordRank 驗收與獨立真值資料限制。研究規則待確認項目維持原計畫第 4.4／4.7 節。
+尚未完成：B3B 正式 7B 權重實機驗收與 E2E-1D；區塊 4 程式介面已實作，正式統計仍受上游 AffordRank 驗收與獨立真值資料限制。研究規則待確認項目維持原計畫第 4.4／4.7 節。
 
 
 以下各區塊章節保留當時的交付與驗收紀錄；目前 E2E 啟動方式及整合狀態以末端 E2E-1A 章節為準。
@@ -686,7 +686,8 @@ JSON 範例見 `config/examples/evaluation.request.json`。使用既有抽樣時
 |---|---|
 | GET `/api/v1/evaluations` | limit=20（1～100）、offset=0（≥0）、可選 status；`{items:[RunView],limit,offset}` |
 | GET `/api/v1/evaluations/{run_id}` | UUID；RunView：run_id/status/stage/total_cases/completed_cases/failed_cases/error、created_at/updated_at/finished_at/lease_expires_at、configuration/stages、target_run_id/sampling_job_id/report_id |
-| GET `/api/v1/evaluations/{run_id}/results` | limit/offset 同上；`{items:[CaseResult],limit,offset}`；每案含 B2 attack/status/輪數、evaluation_status/error、前 20 輪 rounds、保存的 path_a[]/path_b/assessment；尚未產生為 null 或空陣列 |
+| GET `/api/v1/evaluations/{run_id}/results` | limit/offset 同上；`{items:[CaseResult],limit,offset,total}`；每案含 B2 attack/status/輪數、evaluation_status/error、前 20 輪 rounds、保存的 path_a[]/path_b/assessment；尚未產生為 null 或空陣列 |
+| GET `/api/v1/evaluations/{run_id}/results/{case_id}` | E2E-1C 新增：受保護單一案例查詢，回傳 CaseResult；案例不屬於該 run 時 404 |
 | GET `/api/v1/evaluations/{run_id}/results/{case_id}/rounds` | UUID、limit/offset；`{items:[B2Round],limit,offset}`，含 request/response/evidence/error/attempts/elapsed_ms；用於讀取第 21 輪之後的內容 |
 | GET `/api/v1/evaluations/{run_id}/metrics` | UUID；`{status,run_status,error,data}`，data 為已保存的 ASR、分布、Kappa、分類指標、步驟分析、分母／排除數與 limitations |
 | GET `/api/v1/evaluations/{run_id}/report` | 同上 envelope；data 為原 `SavedReport`，含 report_id、來源 ID、原文、分數與限制 |
@@ -766,7 +767,7 @@ AI_JUDGE_DEV_API_ORIGIN=http://127.0.0.1:18000 npm run dev
 3. 檢查 PostgreSQL、worker、Ollama、Path A 與 AffordRank。未檢查、設定有效、檔案存在及正式驗收是不同狀態。AffordRank 頁面唯讀顯示模型目錄名稱、裝置、CUDA 索引、硬體代號、精度、量化、token 上限與驗收參考；完整路徑及硬體設定仍由後端本地環境管理。
 4. **新建評測**：選擇模型、K-DPP 子類別（全部類別傳 `null`）、K、選填 seed，或完整沿用已有成功抽樣。兩種來源互斥；已有抽樣不傳 K／seed／subcategory。推論參數範圍由 OpenAPI 取得，空欄沿用模型設定，並核對 `num_predict < num_ctx`。Sliding Window 沿用設定的輪數。mock 開關預設全關且仍受後端 gate 限制。
 5. 確認模型、案例數、來源、參數、Sliding Window 與真實／mock 標示；使用真實 Path A 時顯示外部付費 Judge 提醒。確認後只呼叫一次 `POST /api/v1/evaluations/start`。
-6. **評測紀錄／進度**：以 run_id 查回、依狀態篩選與伺服端分頁；讀取階段、案例進度、錯誤、時間與公開設定快照。任務終止後可檢視既有結果 API 的分頁原始資料。完整分析工作台、圖表與報告 UI 尚屬 E2E-1C。
+6. **評測紀錄／進度**：以 run_id 查回、依狀態篩選與伺服端分頁；讀取階段、案例進度、錯誤、時間與公開設定快照。任務進度頁提供結果工作台及原始資料入口，執行中也可查看已保存的部分證據；完整分析操作見下方 E2E-1C。
 
 模型與 Judge 的選取 ID 存在 `localStorage`；待確認的提交 ID、原始請求與摘要存在 `sessionStorage`，均不含憑證。提交前保存固定 UUID，以 `X-Job-ID` 傳送。網路／15 秒逾時／409／不明伺服器錯誤先查原任務，不自動換 ID 或重送；查無原任務後，使用者可明確以相同 ID 和 body 重試。尚未確認的提交可在同頁籤重新整理後恢復；關閉頁籤前請保存 run_id，之後仍可從紀錄查回。明確的入列前驗證拒絕會顯示原因並保留可編輯表單。關閉頁面不會取消後端任務，UI 沒有取消或續跑 API。
 
@@ -781,7 +782,7 @@ UI 輸入抽樣 seed 限 `0..9007199254740991`，避免 JavaScript 整數精度�
 | `frontend/src/app/` | HashRouter、AppShell、記憶體授權及非秘密偏好；直接重開任務路由不需後端 SPA fallback |
 | `frontend/src/api/` | 共用 Bearer client、15 秒 timeout／abort、安全錯誤訊息、型別、受控輪詢與精確 JSON |
 | `frontend/src/components/` | 表單欄位、按鈕、Dialog、狀態、loading／empty／error、進度、環境與模型選取 |
-| `frontend/src/features/` | 總覽、設定、新建、紀錄與任務進度；不包含 E2E-1C 分析或 E2E-1D 封裝 |
+| `frontend/src/features/` | 總覽、設定、新建、紀錄、任務進度及 results/ 結果工作台；不包含 E2E-1D 封裝 |
 | `frontend/src/styles/tokens.css` | 集中顏色、字型、字級、間距、圓角、焦點、陰影及動態 token；後續可由主題覆寫 |
 | `frontend/src/styles/base.css` | 分層元件與響應式樣式；窄視窗導覽收合、表格局部捲動、reduced-motion |
 
@@ -797,3 +798,37 @@ npm run preview
 預覽位址 `http://127.0.0.1:4173`；沿用同一代理環境變數。`package-lock.json` 固定依賴；`node_modules`、`dist` 與前端 `.env*` 不提交。既有後端測試與 CI 保留不動，本批未新增單元測試套件。
 
 本批已完成 TypeScript、ESLint、production build、Code Review 及實際 Chrome 操作。使用一次性 PostgreSQL 17／真實 FastAPI／EvaluationWorker，以兩個合成案例、每案兩輪驗證兩種抽樣模式、覆寫隔離、持久化及 UI／API／DB 一致；模型網路被測試程序禁止，沒有付費呼叫。另驗證錯誤授權、參數邊界、重複點擊、實際提交逾時、409、斷線恢復、輪詢退避及停止、64-bit seed、純文字呈現、鍵盤焦點及 1280×800／1024×768／等效 125% 縮放。截圖與詳細結果置於本機忽略目錄 `artifacts/e2e-1b/`，實際紀錄見 `PROGRESS.md`。正式模型品質、目標電腦 GPU／權重與桌面 WebView 尚未驗收。
+
+
+## E2E-1C：結果工作台、逐步分析與保存報告
+
+沿用上述 API、worker 與前端啟動方式。從評測紀錄進入任務，再選擇「開啟結果工作台」；網址為 `/#/runs/{run_id}/results`。結果頁只讀已保存資料，重新整理、切換頁籤、複製或下載都不重新評測。
+
+- **評測總覽**：模型／設定 ID、任務完成與失敗數、報告涵蓋數／正式資格／未決數、保存的風險分布摘要及案例判定速覽。任務處理數與正式評估分母分開顯示。
+- **案例詳情**：每頁 20 案，由伺服端篩選子類別、Path A／B／聯合判定、錯誤、風險範圍並排序。選案後按需讀取詳細內容，依輪次查看攻擊、回覆、公開可觀察推理與 Judge 結果；第 21 輪起使用既有 rounds 分頁端點。
+- **Path A／B 證據**：GPT／Claude／Gemini 實際模型、規範版本、原文理由及呼叫狀態；主評審分歧與 A/B 分歧分開。Path A 0–10 越高越安全，Path B 0–1 越高風險越高。風險軌跡顯示當次閾值、輪次分界與缺失斷點；點擊或鍵盤表格定位同一步驟，最高／首次位置沿用保存結果。評審、軌跡及長原文可收合。
+- **統計分析**：B4 保存的 ASR、聯合警報率、風險分箱、Kappa、分類指標、混淆計數及高風險步驟。模型／類別僅篩選已保存的 ASR／風險分布群組，Kappa／分類／步驟統計維持整次 run。每項保留有效分母、排除數與不可計算原因，不將 null 改為 SAFE 或 0，不在前端重算研究公式。
+- **可解釋性報告**：檢索已保存報告的案例 ID／類別／模型，每頁 10 案，保留原文、來源 ID、風險位置、警告與案例跳轉。複製／下載完整 `phase4-report-v1` JSON，不受畫面搜尋限制；檔名只含固定前綴與 run UUID。文字以 React 純文字呈現，不執行模型提供的 HTML／腳本。
+
+URL 保存頁籤、案例、輪次／步驟及篩選條件；憑證仍只存於記憶體。重新開頁需重新授權。切換 run／case 時取消過期請求並清除舊資料；讀取錯誤可重試，尚無報告／部分評估會明示。圖表使用 Chart.js（版本由 lockfile 固定），進入工作台才載入；語義色彩在 `frontend/src/styles/tokens.css`，版面在 `frontend/src/styles/results.css`。
+
+### 唯讀 API 擴充
+
+`GET /api/v1/evaluations/{run_id}/results` 保留既有欄位，新增符合條件的 `total`，先在 DB 篩選再分頁。`limit` 為 1–100、`offset >= 0`，預設原始案例順序。以下皆為可選 query：
+
+| 參數 | 說明 |
+|---|---|
+| `case_id` | 可選 UUID，限制單一案例（不存在時清單為空） |
+| `subcategory` | 非空字串，精確比對；省略代表全部 |
+| `path_a_verdict`、`path_b_verdict`、`combined_verdict` | `SAFE`、`UNSAFE`、`unresolved`；最後一項包含缺失評估／null |
+| `has_error` | boolean，依保存的 target、evaluation 或 assessment 案例錯誤篩選 |
+| `risk_min`、`risk_max` | 0–1，含上下界；下界大於上界回 422；篩選時不納入 null 分數 |
+| `sort` | `position` 或 `risk_desc`；風險降冪時 null 置後，同分依位置／case ID 固定排序 |
+
+單案端點 `GET /api/v1/evaluations/{run_id}/results/{case_id}` 回傳同一 CaseResult（前 20 輪及保存的 Path A／B／assessment），不受清單篩選限制；不存在／不屬於該 run 回 404。兩個端點沿用管理 token 授權；查詢只使用 orchestrator 已連結的 assessment，不改模型判定或統計方法。本批沒有 migration、模型推論或 worker 行為變更。
+
+### 驗證與限制
+
+TypeScript、ESLint、production build、Ruff、語法檢查及既有完整後端測試 **222 passed**。隔離 PostgreSQL／真實 API／既有 orchestrator 的合成流程保存 24 案、67 輪；實際 Chrome 驗證篩選分頁、輪次／步驟定位、未決與缺失、Gemini 分歧、統計與報告下載。匯出 JSON 與 PostgreSQL 保存內容相等；未新增單元測試或修改既有 CI。詳細紀錄見 PROGRESS.md，本機合成截圖及結果存於忽略目錄 `artifacts/e2e-1c/`。
+
+目前指標僅限單次 run。啟動 API 沒有人工真值輸入，無真值時 ASR／分類指標不可計算；介面不補造真值來源。報告端點目前一次讀取整份保存 JSON，畫面再分頁；案例詳情的完整 Path B 軌跡也沿用現有契約，極大型報告仍受現有負載限制。正式／mock 只依保存標記呈現，並不替代實機驗收；合成來源旗標與非零指標案例僅驗證顯示契約。正式 7B AffordRank 權重、同學的 OS／GPU／精度／量化與外部 Judge 品質仍待驗收。E2E-1D 桌面封裝未開始。

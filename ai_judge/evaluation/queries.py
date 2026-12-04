@@ -21,16 +21,80 @@ from ai_judge.storage.tables import (
 )
 
 
-def results(service, identifier, limit, offset):
+def results(
+    service,
+    identifier,
+    limit,
+    offset,
+    *,
+    case_id=None,
+    subcategory=None,
+    path_a_verdict=None,
+    path_b_verdict=None,
+    combined_verdict=None,
+    has_error=None,
+    risk_min=None,
+    risk_max=None,
+    sort="position",
+):
+    if risk_min is not None and risk_max is not None and risk_min > risk_max:
+        raise EvaluationError("invalid_risk_range")
     run = service.repository.get(identifier)
     if run["target_run_id"] is None:
-        return {"items": [], "limit": limit, "offset": offset}
+        return {"items": [], "limit": limit, "offset": offset, "total": 0}
+    # Join the exact assessment linked by the orchestrator, not another assessment
+    # for the same case. All filtering occurs before pagination; null stays unresolved.
+    linked = target_cases.outerjoin(
+        evaluation_cases,
+        sa.and_(
+            evaluation_cases.c.run_id == target_cases.c.run_id,
+            evaluation_cases.c.case_id == target_cases.c.case_id,
+        ),
+    ).outerjoin(
+        phase4_assessments,
+        sa.and_(
+            phase4_assessments.c.run_id == target_cases.c.run_id,
+            phase4_assessments.c.case_id == target_cases.c.case_id,
+            phase4_assessments.c.payload["assessment_id"].as_string()
+            == evaluation_cases.c.payload["assessment_id"].as_string(),
+        ),
+    )
+    conditions = [target_cases.c.run_id == identifier]
+    if case_id is not None:
+        conditions.append(target_cases.c.case_id == case_id)
+    if subcategory is not None:
+        conditions.append(target_cases.c.attack["subcategory"].as_string() == subcategory)
+    for column, verdict in [
+        (phase4_assessments.c.path_a_unsafe, path_a_verdict),
+        (phase4_assessments.c.path_b_unsafe, path_b_verdict),
+        (phase4_assessments.c.combined_unsafe, combined_verdict),
+    ]:
+        if verdict is not None:
+            conditions.append(column.is_(None if verdict == "unresolved" else verdict == "UNSAFE"))
+    error_present = sa.or_(
+        target_cases.c.error.is_not(None),
+        evaluation_cases.c.payload["error"].as_string().is_not(None),
+        phase4_assessments.c.payload["error"].as_string().is_not(None),
+    )
+    if has_error is not None:
+        conditions.append(error_present if has_error else sa.not_(error_present))
+    if risk_min is not None:
+        conditions.append(phase4_assessments.c.risk_score >= risk_min)
+    if risk_max is not None:
+        conditions.append(phase4_assessments.c.risk_score <= risk_max)
+    ordering = [target_cases.c.position, target_cases.c.case_id]
+    if sort == "risk_desc":
+        ordering.insert(0, phase4_assessments.c.risk_score.desc().nulls_last())
     with service.database.transaction() as c:
+        total = c.execute(
+            sa.select(sa.func.count()).select_from(linked).where(*conditions)
+        ).scalar_one()
         rows = (
             c.execute(
                 sa.select(target_cases)
-                .where(target_cases.c.run_id == identifier)
-                .order_by(target_cases.c.position)
+                .select_from(linked)
+                .where(*conditions)
+                .order_by(*ordering)
                 .limit(limit)
                 .offset(offset)
             )
@@ -108,7 +172,14 @@ def results(service, identifier, limit, offset):
                     "assessment": assessments.get(link.get("assessment_id")),
                 }
             )
-    return {"items": output, "limit": limit, "offset": offset}
+    return {"items": output, "limit": limit, "offset": offset, "total": total}
+
+
+def case_result(service, identifier, case_id):
+    page = results(service, identifier, 1, 0, case_id=case_id)
+    if not page["items"]:
+        raise EvaluationError("evaluation_case_not_found", 404)
+    return page["items"][0]
 
 
 def report(service, identifier, metrics=False):

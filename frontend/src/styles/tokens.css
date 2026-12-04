@@ -1,5 +1,8 @@
 :root {
   color-scheme: light;
+  --chart-risk: #b91c1c;
+  --chart-threshold: #92400e;
+  --chart-distribution: #3659b7;
   --color-bg: #f5f7fa;
   --color-surface: #fff;
   --color-text: #172033;

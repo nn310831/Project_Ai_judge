@@ -502,3 +502,9 @@ git diff --check
 - 本機驗證：Ruff check／format check、compileall、`build_windows.py --help`、前端 typecheck／lint／production build 均通過；未在 macOS 偽造 Windows WebView2、Windows GUI、GPU 或正式權重驗收。
 - 合成設定驗證：暫時模擬 `win32` 分支，確認 `%LOCALAPPDATA%\\AI Judge` 路徑、設定檔儲存／載入、硬體 profile 與 CUDA index round-trip；結果 `windows-settings-synthetic: PASS`。
 - 遠端 Windows 實機仍需補做 WebView2、單例鎖、worker 關閉與 lease 恢復、PostgreSQL／Ollama、GPU／CUDA／量化及正式 AffordRank 權重驗收；完成前維持 Windows preview 標示。
+
+## README 使用文件重寫（2026-12-04）
+
+- 依目前實際程式與 E2E 契約重寫 README，新增 macOS／Windows 原始碼安裝、PostgreSQL 與 Docker port 說明、migration、API／worker／前端啟動、兩平台原生打包與 App 啟動流程。
+- 新增桌面設定欄位意義、source `.env` 注意事項、Ollama 與 AffordRank 完整 13 檔權重路徑、Judge 私有設定位置、B1～B4／E2E mock 合成驗證步驟、完整評測 HTTP／CLI 啟動契約、公開 API 路由表、測試命令、故障排除與正式驗收限制。
+- 文件審查：確認 README 引用的計畫書、進度、lockfile、migration、compose、打包腳本及 E2E request 範例均存在；`git diff --check` 通過。未修改功能程式、資料契約或原有未提交使用者修改。

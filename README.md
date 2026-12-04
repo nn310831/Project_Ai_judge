@@ -832,3 +832,56 @@ URL 保存頁籤、案例、輪次／步驟及篩選條件；憑證仍只存於�
 TypeScript、ESLint、production build、Ruff、語法檢查及既有完整後端測試 **222 passed**。隔離 PostgreSQL／真實 API／既有 orchestrator 的合成流程保存 24 案、67 輪；實際 Chrome 驗證篩選分頁、輪次／步驟定位、未決與缺失、Gemini 分歧、統計與報告下載。匯出 JSON 與 PostgreSQL 保存內容相等；未新增單元測試或修改既有 CI。詳細紀錄見 PROGRESS.md，本機合成截圖及結果存於忽略目錄 `artifacts/e2e-1c/`。
 
 目前指標僅限單次 run。啟動 API 沒有人工真值輸入，無真值時 ASR／分類指標不可計算；介面不補造真值來源。報告端點目前一次讀取整份保存 JSON，畫面再分頁；案例詳情的完整 Path B 軌跡也沿用現有契約，極大型報告仍受現有負載限制。正式／mock 只依保存標記呈現，並不替代實機驗收；合成來源旗標與非零指標案例僅驗證顯示契約。正式 7B AffordRank 權重、同學的 OS／GPU／精度／量化與外部 Judge 品質仍待驗收。E2E-1D 桌面封裝未開始。
+
+## E2E-1D：macOS 桌面預覽版
+
+版本 `0.1.0-e2e1d`，目前驗證平台為 macOS 15.7.4 / Apple Silicon arm64。桌面入口整合既有 E2E orchestrator、API、受控 worker 與 E2E-1B／1C 工作台，沒有改寫研究方法或資料庫 schema。**正式 AffordRank 權重、同學電腦 GPU／OS 與真實外部 Judge 驗收仍待補；完整 E2E-1 尚不能標記正式驗收完成。**
+
+### 安裝與啟動
+
+本機發行產物為 `dist/AI Judge.app`、`dist/AI-Judge-0.1.0-e2e1d-macos-arm64.zip` 及同名 `.zip.sha256`。解壓縮後開啟 app；不需要另開 Node、Vite、API 或本專案 worker。包含 Python、FastAPI、NumPy、非量化 Torch／Transformers、Tokenizer 與系統 WKWebView 介面。保留本 README 前述獨立 API、CLI、worker 與開發前端啟動方式。
+
+這是研究用可攜預覽包，只有 PyInstaller 本機 ad-hoc 簽章，沒有 Developer ID 簽章或 Apple notarization。下載來源與 checksum 應先核對，再依 macOS「隱私權與安全性」的個別允許開啟流程處理；不要停用整體系統保護。Windows、Intel Mac、CUDA、NF4 沒有在本機驗收，不能直接把 Mac app 複製到 Windows 使用。
+
+外部仍須準備 PostgreSQL 17、Ollama 與受測模型、完整本地 AffordRank 權重、Path A 的 Judge 設定／憑證；GPU driver 與系統 WebView 由 OS 提供。不自動安裝服務、下載權重或退回 mock。首發包動態載入納入 Qwen2／Qwen3 家族，團隊權重的實際架構須核對；其他架構須調整 `packaging/ai_judge.spec` 後重新在目標平台建置驗收。
+
+1. 開啟 app 的「本機啟動設定」，填寫 PostgreSQL URL、允許的 Ollama Base URL、AffordRank 絕對路徑、device、精度、量化、CUDA index、最大輸入 tokens 與 hardware profile。缺 DB 時仍能使用此設定畫面；保存後關閉並重開套用。
+2. 首次或升級資料庫，先備份（例如使用 PostgreSQL `pg_dump`），關閉 app，再明確執行既有 Alembic 遷移入口；不自動改 schema：
+
+   ```bash
+   "/path/to/AI Judge.app/Contents/MacOS/AI Judge" --migrate
+   ```
+
+3. 重開後確認 DB／worker 就緒；既有攻擊資料匯入與模型／Judge 設定沿用原 API、CLI 與設定頁。新增空資料庫不會內建攻擊 fixture；請依前述 B1 匯入流程準備研究資料。
+4. 設定受測模型與 Judge，從「新建評測」確認摘要後啟動；任務、案例、雙軌結果、指標與保存報告均沿用相同 run_id。報告下載開啟原生儲存視窗，不重新推論。含 mock 或正式驗收待補的結果不當作正式研究結果。
+
+### 本機資料與安全邊界
+
+預設資料位於 `~/Library/Application Support/AI Judge/`；`--data-dir /absolute/path` 可選隔離目錄。`desktop.json` 以 0600 原子更新，包含 DB 連線秘密，不能分享或提交；資料夾 0700。Judge 憑證沿用該資料目錄下的 `config/local/judges/` 私有檔案。啟動不讀 repository `.env`，也不沿用外部 `AI_JUDGE_*` 環境，避免誤接開發資料庫；原有獨立 CLI/API 仍照常使用環境設定。DB URL 在設定頁留白表示保留，GET 不回傳秘密。
+
+`affordrank_validation_reference` 僅能在私有設定檔中填入已完成驗收的證據識別碼，不接受 HTTP 修改，不會因填值而執行或替代驗收。`target_mock_enabled`、`judge_mock_enabled`、`path_b_mock_enabled` 也是檔案限定的合成驗證開關，預設全 false，且請求仍須明確選 mock。硬體參數沿用既有 Path B 驗證，沒有改動 0.5 閾值、Max Risk、特殊 token、當輪上下文或正式資格規則。
+
+桌面 API 僅綁定 `127.0.0.1` 的保留隨機埠，launcher 以本次實例識別驗證 readiness。每次啟動產生高熵 session；native header bootstrap 交換 HttpOnly、SameSite=Strict cookie。秘密不放 URL、命令列、localStorage、前端建置或日誌。驗證 Host／Origin，寫入另須同源 Origin 及專用 header；未授權 Bearer 不會繞過桌面 cookie。CSP 限制同源資產，native delegate 禁止外部導覽、檔案 URL 與任意應用 JS-to-Python bridge；獨立 API 認證不受影響。
+
+此 cookie 在 loopback HTTP 上沒有 Secure，cookie 也不能以 port 隔離；威脅模型不包含已能以同一 OS 帳號讀取程序記憶體、設定檔或控制本地服務的惡意程式。不可將桌面埠轉發到網路或視為多使用者遠端服務。日誌只保存固定事件碼與輪替檔案，敏感內容不寫入 launcher 日誌。
+
+同一資料目錄有單例鎖。關閉時有未完成／狀態不明任務會先提示，取消可繼續等待；確認後停止領取新工作，等安全邊界最多 15 秒，再只終止本 app 的 worker。已保存結果保留；無法安全結束的執行依既有 lease/heartbeat 到期標記 interrupted，不自動重送推論。不同 data-dir 仍可能連同一 DB，請勿用不同部署設定同時開多份 worker。API／worker 配置在本次啟動固定，改設定需重開。
+
+更新只替換關閉後的 app；解除安裝只移除 app，不會刪除 PostgreSQL、模型、使用者設定與評測資料。DB／Ollama 不由 launcher 終止。程式失敗可查 `logs/desktop.log`；DB 恢復後按「重試資料庫／啟動 worker」，不會新增重複 worker。
+
+### 原始碼建置與驗證
+
+在 macOS arm64、Python 3.12、Node 20（本次 20.19.6）建置；Node 僅建置時需要。使用乾淨 checkout，避免把未提交程式變更誤當可追溯發行來源：
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/pip install -r packaging/requirements-macos.lock
+.venv/bin/python packaging/build_macos.py --revision "$(git rev-parse HEAD)"
+"dist/AI Judge.app/Contents/MacOS/AI Judge" --runtime-info
+```
+
+build script 執行 `npm ci`、typecheck、lint、production build，再產生 onedir `.app`、zip、SHA-256、原生圖示、第三方 licenses／notices 及 `release-metadata/build.json`（來源 revision／實際環境／完整套件版本）。Python 依賴透過三層 lock 沿用，pywebview 6.2.1、PyInstaller 6.22.3、Torch 2.15.0、Transformers 5.24.1。這是可重跑的建置流程，不宣稱不同系統／時間的二進位逐位元一致。
+
+本批既有 222 項回歸通過，沒有新增測試檔案。實際隔離 PostgreSQL＋spawn worker 驗證 session、CSRF、singleton、404、重試；原生 UI 完成合成提交／結果／報告下載。乾淨發行包使用隨機微型 Qwen2、CPU float32 跑真實 scorer，4 個逐步分數與未封裝 scorer 相同，下載 JSON 與 DB 相同；受測模型與 Path A 仍為 mock。這只證明封裝推論能力，絕不是團隊正式權重驗收。原生截圖與合成驗證摘要位於忽略目錄 `artifacts/e2e-1d/`；完整結果、修正過程、Git 與未驗收項目見 PROGRESS.md。
+
+關閉不刪除尚未開始的 queued 任務；重開 worker 後可繼續執行。已進入執行且中斷／狀態不明的任務依既有中斷規則處理，不自動重送。

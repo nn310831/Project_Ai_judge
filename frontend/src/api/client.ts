@@ -32,6 +32,10 @@ export const errorText = (error: unknown): string => {
     draft_storage_unavailable:
       "無法保存待確認任務 ID，尚未提交。請允許此本地頁面使用 sessionStorage 後重試。",
     unauthorized: "授權未通過，請至設定重新輸入管理 token。",
+    desktop_backend_not_ready: "桌面後端尚未就緒，請檢查本機啟動設定。",
+    desktop_settings_invalid:
+      "部署設定格式不正確，請檢查連線 URL、絕對路徑與精度。",
+    desktop_shutting_down: "軟體正在關閉，未接受新的操作。",
     missing_token: "請先至設定連接本地 API。",
     timeout: "連線逾時。請查詢原任務，避免重複提交。",
     network_error: "無法連接後端，請確認 API 已啟動後重試。",
@@ -66,7 +70,10 @@ export const errorText = (error: unknown): string => {
 };
 export class ApiClient {
   readonly sessionId = crypto.randomUUID();
-  constructor(private token: string) {}
+  constructor(
+    private token: string,
+    private desktop = false,
+  ) {}
   async request<T>(
     path: string,
     options: {
@@ -77,7 +84,8 @@ export class ApiClient {
       public?: boolean;
     } = {},
   ): Promise<T> {
-    if (!options.public && !this.token) throw new ApiError("missing_token");
+    if (!options.public && !this.token && !this.desktop)
+      throw new ApiError("missing_token");
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort("timeout"), 15000);
     const abort = () => controller.abort("cancelled");
@@ -87,11 +95,15 @@ export class ApiClient {
       const response = await fetch(path, {
         method: options.method || "GET",
         signal: controller.signal,
-        credentials: "omit",
+        credentials: this.desktop ? "same-origin" : "omit",
         cache: "no-store",
         redirect: "error",
         headers: {
-          ...(options.public ? {} : { Authorization: `Bearer ${this.token}` }),
+          ...(this.desktop
+            ? { "X-AI-Judge-Desktop": "1" }
+            : options.public
+              ? {}
+              : { Authorization: `Bearer ${this.token}` }),
           ...(options.body ? { "Content-Type": "application/json" } : {}),
           ...(options.id ? { "X-Job-ID": options.id } : {}),
         },

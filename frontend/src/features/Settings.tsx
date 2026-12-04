@@ -15,7 +15,8 @@ import { ModelSelect } from "../components/ModelSelect";
 import { Badge, Button, ErrorState, Field, PageTitle } from "../components/ui";
 
 export function Settings() {
-  const { connected, connect, disconnect, preferences, select } = useSession();
+  const { connected, desktop, connect, disconnect, preferences, select } =
+    useSession();
   const [token, setToken] = useState("");
   const action = useAction();
   function login(event: FormEvent) {
@@ -35,39 +36,50 @@ export function Settings() {
         title="設定與環境"
         description="連接本地服務，準備受測模型與雙軌評判環境。"
       />
-      <section className="panel">
-        <div className="section-heading">
-          <div>
-            <h2>本地 API 授權</h2>
-            <p>
-              使用後端 AI_JUDGE_TARGET_API_TOKEN。這不是付費模型的 API Key。
-            </p>
+      {desktop ? (
+        <section className="panel">
+          <h2>桌面工作區授權</h2>
+          <p>
+            本次視窗使用短期 HttpOnly session；不需要輸入管理
+            token。關閉軟體即結束此
+            session。部署設定可從上方「本機啟動設定」開啟。
+          </p>
+        </section>
+      ) : (
+        <section className="panel">
+          <div className="section-heading">
+            <div>
+              <h2>本地 API 授權</h2>
+              <p>
+                使用後端 AI_JUDGE_TARGET_API_TOKEN。這不是付費模型的 API Key。
+              </p>
+            </div>
+            <Badge status={connected ? "ready" : "not_checked"} />
           </div>
-          <Badge status={connected ? "ready" : "not_checked"} />
-        </div>
-        {connected ? (
-          <div className="actions">
-            <p>管理 token 僅存於目前頁面記憶體，重新開頁需再次輸入。</p>
-            <Button onClick={disconnect}>清除授權</Button>
-          </div>
-        ) : (
-          <form onSubmit={login} className="inline-form">
-            <Field label="管理 token">
-              <input
-                type="password"
-                required
-                autoComplete="off"
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-              />
-            </Field>
-            <Button type="submit" variant="primary" disabled={action.busy}>
-              {action.busy ? "驗證中…" : "連接工作區"}
-            </Button>
-          </form>
-        )}
-        {action.error != null && <ErrorState error={action.error} />}
-      </section>
+          {connected ? (
+            <div className="actions">
+              <p>管理 token 僅存於目前頁面記憶體，重新開頁需再次輸入。</p>
+              <Button onClick={disconnect}>清除授權</Button>
+            </div>
+          ) : (
+            <form onSubmit={login} className="inline-form">
+              <Field label="管理 token">
+                <input
+                  type="password"
+                  required
+                  autoComplete="off"
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                />
+              </Field>
+              <Button type="submit" variant="primary" disabled={action.busy}>
+                {action.busy ? "驗證中…" : "連接工作區"}
+              </Button>
+            </form>
+          )}
+          {action.error != null && <ErrorState error={action.error} />}
+        </section>
+      )}
       {connected && (
         <>
           <ResourcesPanel detailed />

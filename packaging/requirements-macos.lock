@@ -1,0 +1,15 @@
+-r ../requirements-affordrank.lock
+# Native macOS arm64 desktop/build environment; no Windows/CUDA claim.
+pywebview==6.2.1
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.10
+altgraph==0.17.5
+macholib==1.16.4
+bottle==0.13.5
+proxy_tools==0.1.0
+pyobjc-core==13.1
+pyobjc-framework-Cocoa==13.1
+pyobjc-framework-Quartz==13.1
+pyobjc-framework-Security==13.1
+pyobjc-framework-UniformTypeIdentifiers==13.1
+pyobjc-framework-WebKit==13.1

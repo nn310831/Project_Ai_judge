@@ -33,20 +33,28 @@ function readPreferences(): Preferences {
 const Session = createContext<{
   api: ApiClient;
   connected: boolean;
+  desktop: boolean;
   connect: (token: string) => void;
   disconnect: () => void;
   preferences: Preferences;
   select: (key: "model" | Judge, id: string) => void;
 } | null>(null);
-export function SessionProvider({ children }: { children: ReactNode }) {
+export function SessionProvider({
+  children,
+  desktop = false,
+}: {
+  children: ReactNode;
+  desktop?: boolean;
+}) {
   const [token, setToken] = useState("");
   const [preferences, setPreferences] = useState(readPreferences);
-  const api = useMemo(() => new ApiClient(token), [token]);
+  const api = useMemo(() => new ApiClient(token, desktop), [token, desktop]);
   return (
     <Session.Provider
       value={{
         api,
-        connected: !!token,
+        connected: desktop || !!token,
+        desktop,
         connect: setToken,
         disconnect: () => setToken(""),
         preferences,

@@ -474,3 +474,15 @@ git diff --check
 - 最終乾淨來源的gateway再次通過；新增 CUDA index／tokens上下界422、HTTP不可修改formal reference／mock開關422、有效硬體設定保存、空DB密碼保留既有秘密均通過，摘要 `final-gateway-verification.json`。
 - 可攜包掃描7442個項目，無 `.env`、desktop.json、instance.json、config/local、權重、jsonl或日誌；資源明確allowlist、套件授權及版本資料存在。構建zip約241MB；最終commit來源重建後的精確checksum見交付紀錄。
 - 七個原有使用者修改的diff SHA-256全部與實作前一致。封裝與回歸均排除這些未提交修改。合成驗證、微型隨機權重、截圖與暫存腳本未納入Git。
+
+### E2E-1D GitHub 交付（2026-12-04）
+
+- 功能與文件 Commit：[`32798d79b77eab2ab111a8d5e467a7fb9bc2e500`](https://github.com/nn310831/Project_Ai_judge/commit/32798d79b77eab2ab111a8d5e467a7fb9bc2e500)，`feat(desktop): package evaluation workbench for macOS`；已 Push 至 `origin/feature/e2e-desktop-release`，ls-remote 確認一致。
+- 遠端既有 `common-storage` CI **success**：[執行紀錄](https://github.com/nn310831/Project_Ai_judge/actions/runs/47358924431/job/145130843931)。前端及原生桌面驗證另依上述本機紀錄；沒有宣稱 GitHub runner 驗證 macOS GUI。
+- E2E-1A～1D 整合 [Draft PR #5](https://github.com/nn310831/Project_Ai_judge/pull/5)，base `feature/phase4-scoring`、head `feature/e2e-desktop-release`。維持草稿等待既有相依分支及正式權重／目標硬體驗收，未合併。
+- 首發隔離測試在同一 Mac 的獨立資料目錄／乾淨來源完成，不是另一台全新 OS。UI 響應與大型資料吞吐、模型載入次數／GPU峰值記憶體沒有獨立量測，不以 gateway 啟動時間推估；上述短合成任務與既有約3秒polling流程已確認。
+
+- 最終可攜包 `dist/AI-Judge-0.1.0-e2e1d-macos-arm64.zip`：241,282,249 bytes，SHA-256 `4fe042ff54e01dc45379867f1d4b7496328dbed9190bd33d4ba4db25c29f970d`；對應上列功能commit。`dist/AI Judge.app` 為同次建置；包內release-metadata含commit／版本／第三方授權，可由建置腳本重建。最終掃描7442個項目，無私有設定／權重／日誌／合成資料檔。
+- 最終commit包的 `--runtime-info` 與既有schema上的明確 `--migrate` 均exit 0；顯示macOS15.7.4 arm64、pywebview6.2.1、PyInstaller6.22.3、Torch2.15.0、Transformers5.24.1、FastAPI0.165.0、psycopg3.3.9。實際原生UI／推論驗證版本與最終版程式差異僅關閉提示及使用說明文字，核心封裝與推論程式相同。
+- 驗證結束後確認本次桌面父程序與worker皆不存在；專用tmpfs測試容器 `ai-judge-desktop-smoke` 已移除並確認不存在，不影響開發PostgreSQL／Ollama。可攜包、截圖、合成驗收摘要保留於dist及artifacts。
+- E2E-1D本機桌面實作、必要合成／封裝驗證及遠端同步完成；正式權重／同學硬體仍待補，完整E2E-1最終驗收未完成。本批到此停止，沒有開始其他模組或合併main。

@@ -495,3 +495,9 @@ git diff --check
 - 新增 `packaging/ai_judge_windows.spec`、`build_windows.py`、`requirements-windows.lock` 與 `PORTABLE_README_WINDOWS.md`。建置只允許 Windows x64／arm64 Python 3.12，輸出 onedir `AI Judge.exe`、zip、SHA-256；WebView2 由作業系統提供，PostgreSQL／Ollama／權重／GPU 不內含。
 - Mac 端驗證：Ruff check、Ruff format、compileall 通過；Windows spec 的 PyInstaller 注入名稱以明確 noqa 保留。`build_windows.py --help` 可解析。未在 Mac 假裝執行 Windows GUI 或交叉建置。
 - Windows 尚待實機驗證：WebView2 runtime、單例鎖、關閉與 lease 恢復、報告下載、PostgreSQL／Ollama、GPU／CUDA／量化、正式權重與效能。Windows 支援目前標記為 preview，不表示完整 E2E-1 正式驗收完成。
+
+### Windows GitHub 交付（2026-12-04）
+
+- Windows 平台功能與文件 Commit：`82174cb`（`feat(desktop): add Windows launcher and build support`），已 Push 至既有 `origin/feature/e2e-desktop-release`；未建立新 Repository、未合併 main，也未修改原有未提交使用者檔案。
+- 本機驗證：Ruff check／format check、compileall、`build_windows.py --help`、前端 typecheck／lint／production build 均通過；未在 macOS 偽造 Windows WebView2、Windows GUI、GPU 或正式權重驗收。
+- 遠端 Windows 實機仍需補做 WebView2、單例鎖、worker 關閉與 lease 恢復、PostgreSQL／Ollama、GPU／CUDA／量化及正式 AffordRank 權重驗收；完成前維持 Windows preview 標示。

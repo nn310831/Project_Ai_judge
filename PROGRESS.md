@@ -500,4 +500,5 @@ git diff --check
 
 - Windows 平台功能與文件 Commit：`82174cb`（`feat(desktop): add Windows launcher and build support`），已 Push 至既有 `origin/feature/e2e-desktop-release`；未建立新 Repository、未合併 main，也未修改原有未提交使用者檔案。
 - 本機驗證：Ruff check／format check、compileall、`build_windows.py --help`、前端 typecheck／lint／production build 均通過；未在 macOS 偽造 Windows WebView2、Windows GUI、GPU 或正式權重驗收。
+- 合成設定驗證：暫時模擬 `win32` 分支，確認 `%LOCALAPPDATA%\\AI Judge` 路徑、設定檔儲存／載入、硬體 profile 與 CUDA index round-trip；結果 `windows-settings-synthetic: PASS`。
 - 遠端 Windows 實機仍需補做 WebView2、單例鎖、worker 關閉與 lease 恢復、PostgreSQL／Ollama、GPU／CUDA／量化及正式 AffordRank 權重驗收；完成前維持 Windows preview 標示。

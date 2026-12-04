@@ -1,6 +1,5 @@
 """Per-user singleton, owned worker, and bounded shutdown."""
 
-import fcntl
 import json
 import logging
 import multiprocessing
@@ -13,6 +12,11 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from threading import RLock
 
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
+
 from desktop.settings import apply_environment, load_settings
 
 
@@ -22,18 +26,27 @@ def resource_root():
 
 class DesktopRuntime:
     def __init__(self, directory):
-        self.directory = directory
+        self.directory = directory.expanduser().resolve()
+        directory = self.directory
         directory.mkdir(parents=True, mode=0o700, exist_ok=True)
-        if directory.is_symlink() or directory.stat().st_uid != os.getuid():
+        owner_changed = hasattr(os, "getuid") and directory.stat().st_uid != os.getuid()
+        if directory.is_symlink() or owner_changed:
             raise RuntimeError("desktop_data_directory_not_owned")
-        os.chmod(directory, 0o700)
-        self.lock = open(directory / "instance.lock", "a+")
+        if os.name != "nt":
+            os.chmod(directory, 0o700)
+        self.lock = open(directory / "instance.lock", "a+b")
         try:
-            fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if os.name == "nt":
+                self.lock.seek(0)
+                self.lock.write(b"0")
+                self.lock.flush()
+                self.lock.seek(0)
+                msvcrt.locking(self.lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             self.lock.close()
             raise RuntimeError("desktop_already_running") from None
-        self.lock.write("")
         self.settings_error = None
         try:
             self.settings = load_settings(directory)
@@ -135,7 +148,14 @@ class DesktopRuntime:
         for handler in self.log.handlers[:]:
             handler.close()
             self.log.removeHandler(handler)
-        fcntl.flock(self.lock, fcntl.LOCK_UN)
+        if os.name == "nt":
+            self.lock.seek(0)
+            try:
+                msvcrt.locking(self.lock.fileno(), msvcrt.LK_UNLCK, 1)
+            except OSError:
+                pass
+        else:
+            fcntl.flock(self.lock, fcntl.LOCK_UN)
         self.lock.close()
 
     def busy(self):

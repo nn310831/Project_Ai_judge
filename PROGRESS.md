@@ -486,3 +486,12 @@ git diff --check
 - 最終commit包的 `--runtime-info` 與既有schema上的明確 `--migrate` 均exit 0；顯示macOS15.7.4 arm64、pywebview6.2.1、PyInstaller6.22.3、Torch2.15.0、Transformers5.24.1、FastAPI0.165.0、psycopg3.3.9。實際原生UI／推論驗證版本與最終版程式差異僅關閉提示及使用說明文字，核心封裝與推論程式相同。
 - 驗證結束後確認本次桌面父程序與worker皆不存在；專用tmpfs測試容器 `ai-judge-desktop-smoke` 已移除並確認不存在，不影響開發PostgreSQL／Ollama。可攜包、截圖、合成驗收摘要保留於dist及artifacts。
 - E2E-1D本機桌面實作、必要合成／封裝驗證及遠端同步完成；正式權重／同學硬體仍待補，完整E2E-1最終驗收未完成。本批到此停止，沒有開始其他模組或合併main。
+
+## Windows 平台支援增量（2026-12-04）
+
+- 使用者要求開始 Windows 支援；確認硬體規格不是平台工程的前置條件，僅是後續 CUDA／Torch／正式 AffordRank 驗收所需。保留既有 macOS 功能與原有七個未提交使用者修改。
+- `desktop/runtime.py` 改為平台分派：POSIX 繼續使用 `fcntl`，Windows 使用 `msvcrt` 單例檔案鎖；資料目錄權限檢查與 `fchmod` 依 Windows 行為調整。`desktop/settings.py` 新增 `%LOCALAPPDATA%\AI Judge` 預設目錄支援，保留相同設定契約與秘密處理。
+- 新增 `desktop/windows.py`，使用 pywebview WebView2 renderer、Windows 關閉確認與 owned worker 停止；`desktop/main.py` 依平台選擇 Cocoa 或 `edgechromium`，不在 Windows import AppKit。
+- 新增 `packaging/ai_judge_windows.spec`、`build_windows.py`、`requirements-windows.lock` 與 `PORTABLE_README_WINDOWS.md`。建置只允許 Windows x64／arm64 Python 3.12，輸出 onedir `AI Judge.exe`、zip、SHA-256；WebView2 由作業系統提供，PostgreSQL／Ollama／權重／GPU 不內含。
+- Mac 端驗證：Ruff check、Ruff format、compileall 通過；Windows spec 的 PyInstaller 注入名稱以明確 noqa 保留。`build_windows.py --help` 可解析。未在 Mac 假裝執行 Windows GUI 或交叉建置。
+- Windows 尚待實機驗證：WebView2 runtime、單例鎖、關閉與 lease 恢復、報告下載、PostgreSQL／Ollama、GPU／CUDA／量化、正式權重與效能。Windows 支援目前標記為 preview，不表示完整 E2E-1 正式驗收完成。

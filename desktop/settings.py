@@ -94,6 +94,10 @@ def data_directory(override=None):
         return Path(override).expanduser().resolve()
     if sys.platform == "darwin":
         return Path.home() / "Library/Application Support/AI Judge"
+    if sys.platform == "win32":
+        local_app_data = os.environ.get("LOCALAPPDATA")
+        root = Path(local_app_data) if local_app_data else Path.home() / "AppData/Local"
+        return root / "AI Judge"
     raise RuntimeError("desktop_platform_not_validated")
 
 
@@ -101,7 +105,9 @@ def load_settings(directory):
     path = directory / "desktop.json"
     if not path.exists():
         return DesktopSettings()
-    if path.is_symlink() or path.stat().st_mode & (stat.S_IRWXG | stat.S_IRWXO):
+    if path.is_symlink() or (
+        sys.platform != "win32" and path.stat().st_mode & (stat.S_IRWXG | stat.S_IRWXO)
+    ):
         raise ValueError("desktop_settings_permissions")
     if path.stat().st_size > 64000:
         raise ValueError("desktop_settings_too_large")
@@ -114,7 +120,8 @@ def save_settings(directory, value):
     descriptor, temporary = tempfile.mkstemp(prefix=".settings-", dir=directory)
     try:
         with os.fdopen(descriptor, "w") as stream:
-            os.fchmod(stream.fileno(), 0o600)
+            if hasattr(os, "fchmod"):
+                os.fchmod(stream.fileno(), 0o600)
             json.dump(payload, stream, ensure_ascii=False)
             stream.flush()
             os.fsync(stream.fileno())

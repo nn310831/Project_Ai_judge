@@ -753,6 +753,30 @@ dialog > .actions {
   margin-top: var(--space-6);
   justify-content: flex-end;
 }
+.judge-management-dialog {
+  width: min(980px, calc(100% - 32px));
+}
+.judge-management-actions {
+  margin: var(--space-5) 0;
+}
+.judge-config-table td:first-child {
+  width: 56px;
+  text-align: center;
+}
+.judge-config-details {
+  margin-top: var(--space-6);
+}
+.judge-config-details .section-heading {
+  align-items: center;
+}
+.judge-config-details pre {
+  max-height: 320px;
+  margin-top: var(--space-4);
+}
+.judge-management-footer {
+  margin-top: var(--space-6);
+  justify-content: flex-end;
+}
 .skeleton {
   display: grid;
   gap: var(--space-3);

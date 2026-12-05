@@ -49,6 +49,11 @@ class GptConfigView(BaseModel):
     api_key_configured: bool
 
 
+class GptConfigDeleteResponse(BaseModel):
+    judge_config_id: UUID
+    deleted: bool
+
+
 @router.post("/gpt", status_code=201, response_model=GptConfigView)
 def create_gpt_config(body: GptConfigWrite, request: Request):
     store = request.app.state.gpt_store
@@ -63,3 +68,9 @@ def list_gpt_configs(request: Request):
 @router.get("/gpt/{judge_config_id}", response_model=GptConfigView)
 def get_gpt_config(judge_config_id: UUID, request: Request):
     return request.app.state.gpt_store.public_view(judge_config_id)
+
+
+@router.delete("/gpt/{judge_config_id}", response_model=GptConfigDeleteResponse)
+def delete_gpt_config(judge_config_id: UUID, request: Request):
+    request.app.state.gpt_store.delete(judge_config_id)
+    return {"judge_config_id": judge_config_id, "deleted": True}

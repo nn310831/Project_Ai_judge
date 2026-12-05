@@ -430,6 +430,7 @@ Authorization: Bearer <AI_JUDGE_TARGET_API_TOKEN>
 | POST／GET | `/api/v1/judges/config/claude`、`/.../{id}` | Claude 不可變設定；key 不回傳 |
 | POST／GET | `/api/v1/judges/config/gemini`、`/.../{id}` | Gemini 不可變設定；key 不回傳 |
 | GET | `/api/v1/judges/config/{gpt\|claude\|gemini}` | 目前已建立設定清單；只回傳公開 metadata |
+| DELETE | `/api/v1/judges/config/{gpt\|claude\|gemini}/{id}` | 刪除本機設定檔；已完成評測的設定快照保留 |
 | GET | `/api/v1/judges/path-a?run_id={run_id}` | 分頁讀取 Path A |
 | GET | `/api/v1/judges/path-a/{evaluation_id}` | 單筆 Path A |
 | GET | `/api/v1/judges/path-b?run_id={run_id}` | 分頁讀取 AffordRank |

@@ -12,12 +12,28 @@ import {
 import { useSession } from "../app/session";
 import { ResourcesPanel } from "../components/ResourcesPanel";
 import { ModelSelect } from "../components/ModelSelect";
-import { Badge, Button, ErrorState, Field, PageTitle } from "../components/ui";
+import {
+  Badge,
+  Button,
+  Dialog,
+  ErrorState,
+  Field,
+  Loading,
+  PageTitle,
+} from "../components/ui";
+
+interface JudgeConfigRecord {
+  judge: Judge;
+  value: JudgeChoice;
+}
+const emptyJudgeConfigRecords: JudgeConfigRecord[] = [];
 
 export function Settings() {
   const { connected, desktop, connect, disconnect, preferences, select } =
     useSession();
   const [token, setToken] = useState("");
+  const [judgeManagerOpen, setJudgeManagerOpen] = useState(false);
+  const [judgeConfigRevision, setJudgeConfigRevision] = useState(0);
   const action = useAction();
   function login(event: FormEvent) {
     event.preventDefault();
@@ -95,17 +111,43 @@ export function Settings() {
             <ModelCreate />
           </section>
           <section className="panel">
-            <h2>Path A · Judge 設定</h2>
+            <div className="section-heading">
+              <div>
+                <h2>Path A · Judge 設定</h2>
+                <p className="hint">
+                  依目前已建立的版本選取 GPT、Claude 與 Gemini；可在管理列表檢視或刪除設定。
+                </p>
+              </div>
+              <Button onClick={() => setJudgeManagerOpen(true)}>
+                管理 Judge 設定
+              </Button>
+            </div>
             <p className="hint">
-              選取已有設定 ID，或建立新版本。三位 Judge
-              的評判規範與版本須一致。請自行填入研究規範，UI
-              不預設評分方法。選取的 ID 會保留於此瀏覽器。
+              三位 Judge 的評判規範與版本須一致。請自行填入研究規範，UI
+              不預設評分方法。選取的設定 ID 會保留於此瀏覽器。
             </p>
             <div className="judge-grid">
               {judges.map((judge) => (
-                <JudgeSettings key={judge} judge={judge} />
+                <JudgeSettings
+                  key={judge}
+                  judge={judge}
+                  revision={judgeConfigRevision}
+                />
               ))}
             </div>
+            <JudgeConfigManager
+              open={judgeManagerOpen}
+              revision={judgeConfigRevision}
+              onClose={() => setJudgeManagerOpen(false)}
+              onChanged={(deleted) => {
+                for (const record of deleted) {
+                  if (preferences[record.judge] === record.value.judge_config_id) {
+                    select(record.judge, "");
+                  }
+                }
+                setJudgeConfigRevision((value) => value + 1);
+              }}
+            />
           </section>
         </>
       )}
@@ -196,14 +238,14 @@ function ModelCreate() {
     </details>
   );
 }
-function JudgeSettings({ judge }: { judge: Judge }) {
+function JudgeSettings({ judge, revision }: { judge: Judge; revision: number }) {
   const { api, preferences, select } = useSession();
   const [id, setId] = useState(preferences[judge]);
   const create = useAction();
   const [enabled, setEnabled] = useState(false);
   const [saved, setSaved] = useState("");
   const choices = useQuery(
-    `${api.sessionId}:${judge}:choices`,
+    `${api.sessionId}:${judge}:choices:${revision}`,
     (signal) =>
       api.request<JudgeChoice[]>(`/api/v1/judges/config/${judge}`, { signal }),
   );
@@ -217,6 +259,9 @@ function JudgeSettings({ judge }: { judge: Judge }) {
           )
         : Promise.resolve(null),
   );
+  useEffect(() => {
+    setId(preferences[judge]);
+  }, [judge, preferences[judge]]);
   useEffect(() => {
     if (preferences[judge] || !choices.data || !["gpt", "claude"].includes(judge)) {
       return;
@@ -353,5 +398,229 @@ function JudgeSettings({ judge }: { judge: Judge }) {
         </form>
       </details>
     </div>
+  );
+}
+
+function judgeLabel(judge: Judge) {
+  return judge === "gpt" ? "GPT" : judge === "claude" ? "Claude" : "Gemini";
+}
+
+function configKey(record: JudgeConfigRecord) {
+  return `${record.judge}:${record.value.judge_config_id}`;
+}
+
+function JudgeConfigManager({
+  open,
+  revision,
+  onClose,
+  onChanged,
+}: {
+  open: boolean;
+  revision: number;
+  onClose: () => void;
+  onChanged: (deleted: JudgeConfigRecord[]) => void;
+}) {
+  const { api } = useSession();
+  const action = useAction();
+  const [selected, setSelected] = useState<string[]>([]);
+  const [details, setDetails] = useState<JudgeConfigRecord | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<JudgeConfigRecord[]>([]);
+  const state = useQuery(
+    `${api.sessionId}:judge-manager:${open}:${revision}`,
+    async (signal) => {
+      if (!open) return [] as JudgeConfigRecord[];
+      const groups = await Promise.all(
+        judges.map(async (judge) => ({
+          judge,
+          choices: await api.request<JudgeChoice[]>(
+            `/api/v1/judges/config/${judge}`,
+            { signal },
+          ),
+        })),
+      );
+      return groups.flatMap(({ judge, choices }) =>
+        choices.map((value) => ({ judge, value })),
+      );
+    },
+  );
+  const records = state.data ?? emptyJudgeConfigRecords;
+  useEffect(() => {
+    const available = new Set(records.map(configKey));
+    setSelected((current) => current.filter((key) => available.has(key)));
+    if (details && !available.has(configKey(details))) setDetails(null);
+  }, [records, details]);
+
+  function requestDelete(recordsToDelete: JudgeConfigRecord[]) {
+    setPendingDelete(recordsToDelete);
+  }
+
+  function confirmDelete() {
+    const recordsToDelete = pendingDelete;
+    if (!recordsToDelete.length) return;
+    void action.run(async (signal) => {
+      const results = await Promise.allSettled(
+        recordsToDelete.map((record) =>
+          api.request(
+            `/api/v1/judges/config/${record.judge}/${record.value.judge_config_id}`,
+            { method: "DELETE", signal },
+          ),
+        ),
+      );
+      const deleted = recordsToDelete.filter(
+        (_record, index) => results[index].status === "fulfilled",
+      );
+      const failed = recordsToDelete.filter(
+        (_record, index) => results[index].status === "rejected",
+      );
+      if (deleted.length) {
+        setSelected((current) =>
+          current.filter((key) => !deleted.some((record) => configKey(record) === key)),
+        );
+        setDetails(null);
+        onChanged(deleted);
+      }
+      setPendingDelete(failed);
+      if (failed.length) {
+        const firstFailure = results[recordsToDelete.indexOf(failed[0])];
+        if (firstFailure.status === "rejected") throw firstFailure.reason;
+      }
+    });
+  }
+
+  return (
+    <Dialog
+      open={open}
+      title="管理 Path A · Judge 設定"
+      className="judge-management-dialog"
+      onClose={onClose}
+    >
+      <p className="hint">
+        這裡只顯示目前已保存的設定。API key 不會回傳；刪除設定不會刪除已完成評測中的設定快照。
+      </p>
+      {state.loading && <Loading />}
+      {state.error != null && (
+        <ErrorState error={state.error} retry={state.refresh} />
+      )}
+      {pendingDelete.length > 0 && (
+        <div className="notice danger" role="alert">
+          <div>
+            <strong>確認刪除設定？</strong>
+            <p>
+              將刪除 {pendingDelete.length} 筆設定，這個動作無法復原；已完成評測的快照不受影響。
+            </p>
+          </div>
+          <div className="actions">
+            <Button onClick={() => setPendingDelete([])}>取消</Button>
+            <Button
+              variant="primary"
+              disabled={action.busy}
+              onClick={confirmDelete}
+            >
+              {action.busy ? "刪除中…" : "確認刪除"}
+            </Button>
+          </div>
+        </div>
+      )}
+      {action.error != null && <ErrorState error={action.error} />}
+      {!state.loading && records.length === 0 && (
+        <p className="hint">目前沒有已建立的 Judge 設定。</p>
+      )}
+      {records.length > 0 && (
+        <>
+          <div className="actions judge-management-actions">
+            <Button onClick={() => setSelected(records.map(configKey))}>
+              全選
+            </Button>
+            <Button onClick={() => setSelected([])}>清除選取</Button>
+            <Button
+              variant="primary"
+              disabled={!selected.length || action.busy}
+              onClick={() =>
+                requestDelete(
+                  records.filter((record) => selected.includes(configKey(record))),
+                )
+              }
+            >
+              刪除選取（{selected.length}）
+            </Button>
+          </div>
+          <div className="table-scroll">
+            <table className="judge-config-table">
+              <thead>
+                <tr>
+                  <th scope="col">選取</th>
+                  <th scope="col">Judge</th>
+                  <th scope="col">模型／版本</th>
+                  <th scope="col">狀態</th>
+                  <th scope="col">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {records.map((record) => {
+                  const key = configKey(record);
+                  const { configuration } = record.value;
+                  return (
+                    <tr key={key}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(key)}
+                          aria-label={`選取${judgeLabel(record.judge)}設定`}
+                          onChange={(event) =>
+                            setSelected((current) =>
+                              event.target.checked
+                                ? [...current, key]
+                                : current.filter((value) => value !== key),
+                            )
+                          }
+                        />
+                      </td>
+                      <td>{judgeLabel(record.judge)}</td>
+                      <td>
+                        <strong>{configuration.model}</strong>
+                        <small>{configuration.policy.judge_version}</small>
+                      </td>
+                      <td>
+                        {configuration.enabled
+                          ? record.value.api_key_configured
+                            ? "已啟用／已設定 Key"
+                            : "已啟用／缺少 Key"
+                          : configuration.model.endsWith("_MOCK")
+                            ? "mock"
+                            : "未啟用"}
+                      </td>
+                      <td>
+                        <div className="actions">
+                          <Button onClick={() => setDetails(record)}>查看</Button>
+                          <Button onClick={() => requestDelete([record])}>刪除</Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      {details && (
+        <section className="panel judge-config-details">
+          <div className="section-heading">
+            <h3>{judgeLabel(details.judge)} 設定資訊</h3>
+            <Button onClick={() => setDetails(null)}>收合</Button>
+          </div>
+          <p>
+            設定 ID：<code>{details.value.judge_config_id}</code>
+          </p>
+          <p>
+            API Key：{details.value.api_key_configured ? "已保存（不顯示）" : "未設定"}
+          </p>
+          <pre>{JSON.stringify(details.value.configuration, null, 2)}</pre>
+        </section>
+      )}
+      <div className="actions judge-management-footer">
+        <Button onClick={onClose}>關閉</Button>
+      </div>
+    </Dialog>
   );
 }

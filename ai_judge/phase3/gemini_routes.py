@@ -49,6 +49,11 @@ class GeminiConfigView(BaseModel):
     api_key_configured: bool
 
 
+class GeminiConfigDeleteResponse(BaseModel):
+    judge_config_id: UUID
+    deleted: bool
+
+
 @router.post("/gemini", status_code=201, response_model=GeminiConfigView)
 def create_gemini_config(body: GeminiConfigWrite, request: Request):
     store = request.app.state.gemini_store
@@ -63,3 +68,9 @@ def list_gemini_configs(request: Request):
 @router.get("/gemini/{judge_config_id}", response_model=GeminiConfigView)
 def get_gemini_config(judge_config_id: UUID, request: Request):
     return request.app.state.gemini_store.public_view(judge_config_id)
+
+
+@router.delete("/gemini/{judge_config_id}", response_model=GeminiConfigDeleteResponse)
+def delete_gemini_config(judge_config_id: UUID, request: Request):
+    request.app.state.gemini_store.delete(judge_config_id)
+    return {"judge_config_id": judge_config_id, "deleted": True}

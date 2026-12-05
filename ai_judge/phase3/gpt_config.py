@@ -143,6 +143,22 @@ class GptConfigStore:
             )
         )
 
+    def delete(self, config_id: UUID) -> None:
+        if not isinstance(config_id, UUID):
+            raise GptError("invalid_gpt_config_id")
+        path = self.directory / f"{config_id}.json"
+        try:
+            info = path.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+                raise GptError("gpt_config_permissions_invalid", 503)
+            path.unlink()
+        except FileNotFoundError:
+            raise GptError("gpt_config_not_found", 404) from None
+        except GptError:
+            raise
+        except OSError:
+            raise GptError("gpt_config_storage_unavailable", 503) from None
+
     def get(self, config_id: UUID) -> GptConfigWrite:
         if not isinstance(config_id, UUID):
             raise GptError("invalid_gpt_config_id")

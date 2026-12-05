@@ -125,6 +125,22 @@ class GeminiConfigStore:
                 continue
         return values
 
+    def delete(self, config_id: UUID) -> None:
+        if not isinstance(config_id, UUID):
+            raise GeminiError("invalid_gemini_config_id")
+        path = self.directory / f"{config_id}.json"
+        try:
+            info = path.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+                raise GeminiError("gemini_config_permissions_invalid", 503)
+            path.unlink()
+        except FileNotFoundError:
+            raise GeminiError("gemini_config_not_found", 404) from None
+        except GeminiError:
+            raise
+        except OSError:
+            raise GeminiError("gemini_config_storage_unavailable", 503) from None
+
     def get(self, config_id: UUID) -> GeminiConfigWrite:
         if not isinstance(config_id, UUID):
             raise GeminiError("invalid_gemini_config_id")

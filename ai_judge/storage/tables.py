@@ -2,7 +2,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 
 metadata = sa.MetaData()
-SCHEMA_REVISION = "0010_evaluations"
+SCHEMA_REVISION = "0011_target_load_lifecycle"
 json_type = sa.JSON().with_variant(JSONB(), "postgresql")
 
 target_runs = sa.Table(
@@ -74,13 +74,16 @@ target_loads = sa.Table(
     sa.Column(
         "model_config_id",
         sa.Uuid(),
-        sa.ForeignKey("target_configs.id", ondelete="RESTRICT"),
-        nullable=False,
+        sa.ForeignKey("target_configs.id", ondelete="SET NULL"),
+        nullable=True,
     ),
     sa.Column("payload", json_type, nullable=False),
+    sa.Column("status", sa.Text(), nullable=False, server_default="active"),
+    sa.Column("released_at", sa.DateTime(timezone=True)),
     sa.Column(
         "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
     ),
+    sa.CheckConstraint("status IN ('active','released')", name="ck_target_loads_status"),
 )
 
 target_configs = sa.Table(

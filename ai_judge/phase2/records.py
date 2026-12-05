@@ -9,6 +9,7 @@ from ai_judge.phase2.loading import LoadingService
 from ai_judge.phase2.settings import TargetSettings
 from ai_judge.storage.database import Database
 from ai_judge.storage.run_repository import RunRepository
+from ai_judge.storage.target_repository import TargetRepository
 
 
 class TestRequest(Contract):
@@ -48,6 +49,11 @@ class RunService:
             "max_attempts_per_round": 1,
         }
         with self.database.transaction() as connection:
+            load = TargetRepository(connection).get_load(request.load_id, for_update=True)
+            if load is None:
+                raise TargetError("load_not_found", 404)
+            if load["status"] != "active":
+                raise TargetError("load_released", 409)
             if not RunRepository(connection).enqueue(
                 identifier, request.load_id, payload, owner=owner
             ):

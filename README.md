@@ -84,7 +84,7 @@ docker compose -p ai-judge-test -f compose.test.yaml up -d --wait
 alembic upgrade head
 ```
 
-目前 schema revision 為 `0010_evaluations`；執行前請先備份資料庫。
+目前 schema revision 為 `0011_target_load_lifecycle`；執行前請先備份資料庫。
 
 ### 啟動 API、worker 與前端
 
@@ -410,6 +410,9 @@ Authorization: Bearer <AI_JUDGE_TARGET_API_TOKEN>
 | PUT | `/api/v1/target-models/config/ollama/{model_config_id}` | 編輯 Ollama 設定 |
 | DELETE | `/api/v1/target-models/config/ollama/{model_config_id}` | 刪除未被既有 load 使用的設定 |
 | POST | `/api/v1/target-models/load/ollama` | 凍結成功抽樣快照 |
+| GET | `/api/v1/target-models/load/ollama` | 列出 active／released load 與快照摘要 |
+| POST | `/api/v1/target-models/load/ollama/{load_id}/release` | 釋放 load；等待中／評測中的引用會回傳 409 |
+| DELETE | `/api/v1/target-models/load/ollama/{load_id}` | 永久刪除 released load；仍有歷史 target run 引用會回傳 409 |
 | POST | `/api/v1/target-models/test/ollama` | 入列多輪測試，回傳 202 |
 | GET | `/api/v1/target-models/test/ollama/{run_id}` | 查詢 B2 run 狀態 |
 | GET | `/api/v1/target-models/test/ollama/{run_id}/cases` | 分頁查詢案例回覆 |

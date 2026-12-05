@@ -24,6 +24,16 @@ export interface ModelChoice {
   configuration: ModelConfig;
   created_at: string;
 }
+export interface LoadChoice {
+  load_id: string;
+  model_config_id: string | null;
+  configuration: ModelConfig;
+  sampling_job_id: string | null;
+  case_count: number;
+  status: "active" | "released";
+  created_at: string;
+  released_at: string | null;
+}
 export interface SampleChoice {
   sampling_job_id: string;
   case_count: number;
@@ -150,6 +160,8 @@ export const statusNames: Record<string, string> = {
   not_checked: "尚未檢查",
   not_ready: "尚未就緒",
   ok: "正常",
+  active: "使用中",
+  released: "已釋放",
 };
 export const stageNames: Record<string, string> = {
   queued: "等待 worker",

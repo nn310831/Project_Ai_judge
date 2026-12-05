@@ -15,6 +15,7 @@ import {
 import { useSession } from "../app/session";
 import { ResourcesPanel } from "../components/ResourcesPanel";
 import { ModelSelect } from "../components/ModelSelect";
+import { LoadManager } from "./LoadManager";
 import {
   Badge,
   Button,
@@ -44,6 +45,8 @@ export function Settings() {
   const [token, setToken] = useState("");
   const [modelManagerOpen, setModelManagerOpen] = useState(false);
   const [modelConfigRevision, setModelConfigRevision] = useState(0);
+  const [loadManagerOpen, setLoadManagerOpen] = useState(false);
+  const [loadRevision, setLoadRevision] = useState(0);
   const [judgeManagerOpen, setJudgeManagerOpen] = useState(false);
   const [judgeConfigRevision, setJudgeConfigRevision] = useState(0);
   const [samplingManagerOpen, setSamplingManagerOpen] = useState(false);
@@ -141,6 +144,23 @@ export function Settings() {
                 if (deleted.includes(preferences.model)) select("model", "");
                 setModelConfigRevision((value) => value + 1);
               }}
+            />
+          </section>
+          <section className="panel">
+            <div className="section-heading">
+              <div>
+                <h2>受測模型 Load</h2>
+                <p className="hint">
+                  釋放不再使用的 load；已釋放 load 仍保留歷史快照，沒有歷史引用時才能永久刪除。
+                </p>
+              </div>
+              <Button onClick={() => setLoadManagerOpen(true)}>管理 Load</Button>
+            </div>
+            <LoadManager
+              open={loadManagerOpen}
+              revision={loadRevision}
+              onClose={() => setLoadManagerOpen(false)}
+              onChanged={() => setLoadRevision((value) => value + 1)}
             />
           </section>
           <section className="panel">

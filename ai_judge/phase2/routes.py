@@ -108,6 +108,28 @@ class LoadResult(BaseModel):
     case_count: int
 
 
+class LoadListItem(BaseModel):
+    load_id: UUID
+    model_config_id: UUID | None
+    configuration: dict
+    sampling_job_id: UUID | None
+    case_count: int
+    status: Literal["active", "released"]
+    created_at: datetime
+    released_at: datetime | None
+
+
+class LoadReleaseResponse(BaseModel):
+    load_id: UUID
+    status: Literal["released"]
+    released: bool
+
+
+class LoadDeleteResponse(BaseModel):
+    load_id: UUID
+    deleted: bool
+
+
 @router.post("/load/ollama", status_code=201, response_model=LoadResult)
 def load_ollama(body: LoadRequest, request: Request):
     service = LoadingService(
@@ -122,6 +144,36 @@ def load_ollama(body: LoadRequest, request: Request):
         "sampling_job_id": body.sampling_job_id,
         "case_count": len(service.get(identifier).snapshot.samples),
     }
+
+
+@router.get("/load/ollama", response_model=list[LoadListItem])
+def list_loads(request: Request):
+    service = LoadingService(
+        request.app.state.database,
+        request.app.state.target_settings,
+        request.app.state.target_registry,
+    )
+    return service.list_loads()
+
+
+@router.post("/load/ollama/{load_id}/release", response_model=LoadReleaseResponse)
+def release_load(load_id: UUID, request: Request):
+    service = LoadingService(
+        request.app.state.database,
+        request.app.state.target_settings,
+        request.app.state.target_registry,
+    )
+    return service.release(load_id)
+
+
+@router.delete("/load/ollama/{load_id}", response_model=LoadDeleteResponse)
+def delete_load(load_id: UUID, request: Request):
+    service = LoadingService(
+        request.app.state.database,
+        request.app.state.target_settings,
+        request.app.state.target_registry,
+    )
+    return service.delete(load_id)
 
 
 def run_service(request: Request) -> RunService:

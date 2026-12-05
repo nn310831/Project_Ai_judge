@@ -196,6 +196,8 @@ Windows 需要已安裝 WebView2 Runtime。build script 會執行 frontend `npm 
 
 桌面設定頁不允許修改 mock gate、Judge API key、任意 base URL、正式驗收 reference 或研究閾值；這些欄位只能由本機環境／受保護設定管理。
 
+Path A 的 GPT／Claude／Gemini 選取會直接使用已載入的設定清單更新目前選擇，不會重新載入頁面或跳回頁首。
+
 原始碼 `.env` 常用設定：
 
 ```dotenv

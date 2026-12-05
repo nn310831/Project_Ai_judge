@@ -680,15 +680,8 @@ function JudgeSettings({ judge, revision }: { judge: Judge; revision: number }) 
     (signal) =>
       api.request<JudgeChoice[]>(`/api/v1/judges/config/${judge}`, { signal }),
   );
-  const state = useQuery(
-    `${api.sessionId}:${judge}:${preferences[judge]}`,
-    (signal) =>
-      preferences[judge]
-        ? api.request<JudgeView>(
-            `/api/v1/judges/config/${judge}/${preferences[judge]}`,
-            { signal },
-          )
-        : Promise.resolve(null),
+  const selected = choices.data?.find(
+    (choice) => choice.judge_config_id === id,
   );
   useEffect(() => {
     setId(preferences[judge]);
@@ -774,16 +767,13 @@ function JudgeSettings({ judge, revision }: { judge: Judge; revision: number }) 
       {!choices.loading && choices.data?.length === 0 && (
         <p className="hint">目前尚無已建立設定，請先在下方建立。</p>
       )}
-      {state.error != null && (
-        <ErrorState error={state.error} retry={state.refresh} />
-      )}
-      {state.data && (
+      {selected && (
         <p className="hint">
-          已選：{state.data.configuration.model}
+          已選：{selected.configuration.model}
           <br />
-          版本：{state.data.configuration.policy.judge_version}
+          版本：{selected.configuration.policy.judge_version}
           <br />
-          {state.data.configuration.enabled && state.data.api_key_configured
+          {selected.configuration.enabled && selected.api_key_configured
             ? "已啟用並設定 Key（未執行付費推論）"
             : "未啟用或尚未設定 Key；僅可用於獲准的模擬模式"}
         </p>

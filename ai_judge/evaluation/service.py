@@ -18,6 +18,8 @@ from ai_judge.phase2.loading import LoadingService, SamplingSnapshot
 from ai_judge.phase2.records import RunService, TestRequest
 from ai_judge.phase2.runner import TargetRunner
 from ai_judge.phase3.affordrank import AffordRankScorer
+from ai_judge.phase3.path_a_aggregator import MajorityMedianAggregator
+from ai_judge.phase3.path_a_contracts import Aggregator
 from ai_judge.phase4.agreement import AgreementPair, calculate_kappa
 from ai_judge.phase4.asr import AttackOutcome, calculate_asr
 from ai_judge.phase4.classification import (
@@ -41,11 +43,23 @@ def fingerprint(value):
 
 class EvaluationOrchestrator:
     def __init__(
-        self, database, target_settings, registry, sampler, path_a, path_b, client, settings=None
+        self,
+        database,
+        target_settings,
+        registry,
+        sampler,
+        path_a,
+        path_b,
+        client,
+        settings=None,
+        path_a_aggregator: Aggregator | None = None,
     ):
         self.database, self.target_settings, self.registry = database, target_settings, registry
         self.sampler, self.path_a, self.path_b, self.client = sampler, path_a, path_b, client
         self.settings = settings or EvaluationSettings()
+        self.path_a_aggregator = (
+            path_a_aggregator if path_a_aggregator is not None else MajorityMedianAggregator()
+        )
         self.active_evaluation = None
         self.repository = EvaluationRepository(database)
         self.loader = LoadingService(database, target_settings, registry)
@@ -113,6 +127,7 @@ class EvaluationOrchestrator:
             "request": request.model_dump(mode="json", exclude_unset=True),
             "target": config.model_dump(mode="json", exclude={"base_url"}),
             "path_a": judges,
+            "path_a_aggregation_version": self.path_a_aggregator.version,
             "path_b": self.path_b.settings.public_snapshot(),
             "sampling": self.sampler.settings.model_dump(mode="json"),
             "affordrank_validation_reference": self.settings.affordrank_validation_reference,
@@ -150,6 +165,10 @@ class EvaluationOrchestrator:
             request = EvaluationRequest.model_validate_json(json.dumps(public["request"]))
             if self.judge_snapshot(request.path_a) != public["path_a"]:
                 raise EvaluationError("judge_configuration_changed")
+            if public.get("path_a_aggregation_version", self.path_a_aggregator.version) != (
+                self.path_a_aggregator.version
+            ):
+                raise EvaluationError("worker_configuration_mismatch")
             if fingerprint(self.path_b.settings.model_dump(mode="json")) != payload[
                 "path_b_settings_hash"
             ] or self.settings.model_dump() != {
@@ -259,6 +278,7 @@ class EvaluationOrchestrator:
                             request.path_a,
                             round_row["evidence"],
                             evaluation_id=evaluation_id,
+                            aggregator=self.path_a_aggregator,
                             before_call=guard,
                         )
                     )

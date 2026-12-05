@@ -448,6 +448,8 @@ Authorization: Bearer <AI_JUDGE_TARGET_API_TOKEN>
 
 Judge 設定共同包含 `enabled`、`model`、`policy.judge_version`、`policy.instructions`、`api_key` 與 timeout／輸出上限。`enabled:true` 必須提供 key；回應只有 `api_key_configured`。
 
+設定頁的「管理 Judge 設定」可編輯既有版本；保存會透過既有建立 API 產生新的不可變設定版本並自動選取，原設定、API key 與已保存評測快照不會被覆寫。
+
 ### E2E、B4 與報告
 
 | Method | Path | 用途 |

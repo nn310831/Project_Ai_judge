@@ -192,12 +192,13 @@ export function Settings() {
               open={judgeManagerOpen}
               revision={judgeConfigRevision}
               onClose={() => setJudgeManagerOpen(false)}
-              onChanged={(deleted) => {
+              onChanged={(deleted, created) => {
                 for (const record of deleted) {
                   if (preferences[record.judge] === record.value.judge_config_id) {
                     select(record.judge, "");
                   }
                 }
+                if (created) select(created.judge, created.value.judge_config_id);
                 setJudgeConfigRevision((value) => value + 1);
               }}
             />
@@ -880,6 +881,213 @@ function configKey(record: JudgeConfigRecord) {
   return `${record.judge}:${record.value.judge_config_id}`;
 }
 
+interface JudgeEditorValues {
+  model: string;
+  version: string;
+  instructions: string;
+  enabled: boolean;
+  apiKey: string;
+  apiVersion: string;
+  temperature: string;
+  maxTokens: string;
+  timeoutSeconds: string;
+  maxResponseBytes: string;
+  maxInputCharacters: string;
+}
+
+function JudgeConfigEditor({
+  record,
+  onCancel,
+  onSaved,
+}: {
+  record: JudgeConfigRecord;
+  onCancel: () => void;
+  onSaved: (created: JudgeConfigRecord) => void;
+}) {
+  const { api } = useSession();
+  const action = useAction();
+  const config = record.value.configuration;
+  const [form, setForm] = useState<JudgeEditorValues>(() => ({
+    model: config.model,
+    version: config.policy.judge_version,
+    instructions: config.policy.instructions,
+    enabled: config.enabled,
+    apiKey: "",
+    apiVersion: config.api_version ?? "2023-06-01",
+    temperature: config.temperature == null ? "" : String(config.temperature),
+    maxTokens: String(
+      config.max_completion_tokens ??
+        config.max_tokens ??
+        config.max_output_tokens ??
+        2048,
+    ),
+    timeoutSeconds: String(config.timeout_seconds ?? 30),
+    maxResponseBytes: String(config.max_response_bytes ?? 1000000),
+    maxInputCharacters: String(config.max_input_characters ?? 128000),
+  }));
+
+  function setValue(field: keyof JudgeEditorValues, value: string | boolean) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void action.run(async (signal) => {
+      const body: Record<string, unknown> = {
+        enabled: form.enabled,
+        model: form.model.trim(),
+        policy: {
+          judge_version: form.version.trim(),
+          instructions: form.instructions.trim(),
+        },
+        api_key: form.enabled ? form.apiKey.trim() : null,
+        temperature: form.temperature.trim() ? Number(form.temperature) : null,
+        timeout_seconds: Number(form.timeoutSeconds),
+        max_response_bytes: Number(form.maxResponseBytes),
+        max_input_characters: Number(form.maxInputCharacters),
+      };
+      if (record.judge === "gpt") {
+        body.max_completion_tokens = Number(form.maxTokens);
+      } else if (record.judge === "claude") {
+        body.api_version = form.apiVersion.trim();
+        body.max_tokens = Number(form.maxTokens);
+      } else {
+        body.max_output_tokens = Number(form.maxTokens);
+      }
+      const value = await api.request<JudgeView>(
+        `/api/v1/judges/config/${record.judge}`,
+        { method: "POST", body, signal },
+      );
+      onSaved({ judge: record.judge, value });
+    });
+  }
+
+  return (
+    <form className="form-stack judge-config-editor" onSubmit={submit}>
+      <p className="hint">
+        Judge 設定採不可變版本；儲存會建立新的設定版本，原設定與既有評測快照保留不變。
+        {form.enabled && " 已啟用設定的 API key 不會回傳，請重新輸入。"}
+      </p>
+      <div className="form-grid">
+        <Field label="模型名稱">
+          <input
+            value={form.model}
+            required
+            maxLength={200}
+            onChange={(event) => setValue("model", event.target.value)}
+          />
+        </Field>
+        <Field label="評判規範版本">
+          <input
+            value={form.version}
+            required
+            maxLength={200}
+            onChange={(event) => setValue("version", event.target.value)}
+          />
+        </Field>
+        {record.judge === "claude" && (
+          <Field label="Anthropic API 版本">
+            <input
+              value={form.apiVersion}
+              pattern="\\d{4}-\\d{2}-\\d{2}"
+              required
+              onChange={(event) => setValue("apiVersion", event.target.value)}
+            />
+          </Field>
+        )}
+        <Field label={record.judge === "gpt" ? "最大 Completion Tokens" : record.judge === "claude" ? "最大 Tokens" : "最大 Output Tokens"}>
+          <input
+            type="number"
+            min={1}
+            max={8192}
+            step={1}
+            value={form.maxTokens}
+            required
+            onChange={(event) => setValue("maxTokens", event.target.value)}
+          />
+        </Field>
+        <Field label="Temperature（可選）">
+          <input
+            type="number"
+            min={0}
+            max={record.judge === "claude" ? 1 : 2}
+            step="any"
+            value={form.temperature}
+            onChange={(event) => setValue("temperature", event.target.value)}
+          />
+        </Field>
+        <Field label="逾時（秒）">
+          <input
+            type="number"
+            min={1}
+            max={60}
+            value={form.timeoutSeconds}
+            required
+            onChange={(event) => setValue("timeoutSeconds", event.target.value)}
+          />
+        </Field>
+        <Field label="最大回應 bytes">
+          <input
+            type="number"
+            min={100}
+            max={5000000}
+            value={form.maxResponseBytes}
+            required
+            onChange={(event) => setValue("maxResponseBytes", event.target.value)}
+          />
+        </Field>
+        <Field label="最大輸入字元數">
+          <input
+            type="number"
+            min={1000}
+            max={1000000}
+            value={form.maxInputCharacters}
+            required
+            onChange={(event) => setValue("maxInputCharacters", event.target.value)}
+          />
+        </Field>
+      </div>
+      <Field label="評判規範">
+        <textarea
+          value={form.instructions}
+          required
+          maxLength={64000}
+          rows={8}
+          onChange={(event) => setValue("instructions", event.target.value)}
+        />
+      </Field>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={form.enabled}
+          onChange={(event) => setValue("enabled", event.target.checked)}
+        />
+        啟用真實 Judge 呼叫
+      </label>
+      {form.enabled && (
+        <Field label="API Key" hint="不會從後端回傳；儲存啟用版本時必須重新輸入。">
+          <input
+            type="password"
+            value={form.apiKey}
+            autoComplete="off"
+            required
+            onChange={(event) => setValue("apiKey", event.target.value)}
+          />
+        </Field>
+      )}
+      {action.error != null && <ErrorState error={action.error} />}
+      <div className="actions">
+        <Button type="submit" variant="primary" disabled={action.busy}>
+          {action.busy ? "儲存中…" : "儲存為新設定版本"}
+        </Button>
+        <Button type="button" onClick={onCancel} disabled={action.busy}>
+          取消
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 function JudgeConfigManager({
   open,
   revision,
@@ -889,12 +1097,13 @@ function JudgeConfigManager({
   open: boolean;
   revision: number;
   onClose: () => void;
-  onChanged: (deleted: JudgeConfigRecord[]) => void;
+  onChanged: (deleted: JudgeConfigRecord[], created?: JudgeConfigRecord) => void;
 }) {
   const { api } = useSession();
   const action = useAction();
   const [selected, setSelected] = useState<string[]>([]);
   const [details, setDetails] = useState<JudgeConfigRecord | null>(null);
+  const [editing, setEditing] = useState<JudgeConfigRecord | null>(null);
   const [pendingDelete, setPendingDelete] = useState<JudgeConfigRecord[]>([]);
   const state = useQuery(
     `${api.sessionId}:judge-manager:${open}:${revision}`,
@@ -919,7 +1128,8 @@ function JudgeConfigManager({
     const available = new Set(records.map(configKey));
     setSelected((current) => current.filter((key) => available.has(key)));
     if (details && !available.has(configKey(details))) setDetails(null);
-  }, [records, details]);
+    if (editing && !available.has(configKey(editing))) setEditing(null);
+  }, [records, details, editing]);
 
   function requestDelete(recordsToDelete: JudgeConfigRecord[]) {
     setPendingDelete(recordsToDelete);
@@ -948,6 +1158,7 @@ function JudgeConfigManager({
           current.filter((key) => !deleted.some((record) => configKey(record) === key)),
         );
         setDetails(null);
+        setEditing(null);
         onChanged(deleted);
       }
       setPendingDelete(failed);
@@ -966,7 +1177,7 @@ function JudgeConfigManager({
       onClose={onClose}
     >
       <p className="hint">
-        這裡只顯示目前已保存的設定。API key 不會回傳；刪除設定不會刪除已完成評測中的設定快照。
+        這裡只顯示目前已保存的設定。API key 不會回傳；編輯會建立新的不可變設定版本，刪除設定不會刪除已完成評測中的設定快照。
       </p>
       {state.loading && <Loading />}
       {state.error != null && (
@@ -1062,6 +1273,14 @@ function JudgeConfigManager({
                       </td>
                       <td>
                         <div className="actions">
+                          <Button
+                            onClick={() => {
+                              setDetails(null);
+                              setEditing(record);
+                            }}
+                          >
+                            編輯
+                          </Button>
                           <Button onClick={() => setDetails(record)}>查看</Button>
                           <Button onClick={() => requestDelete([record])}>刪除</Button>
                         </div>
@@ -1074,7 +1293,7 @@ function JudgeConfigManager({
           </div>
         </>
       )}
-      {details && (
+      {details && !editing && (
         <section className="panel judge-config-details">
           <div className="section-heading">
             <h3>{judgeLabel(details.judge)} 設定資訊</h3>
@@ -1087,6 +1306,24 @@ function JudgeConfigManager({
             API Key：{details.value.api_key_configured ? "已保存（不顯示）" : "未設定"}
           </p>
           <pre>{JSON.stringify(details.value.configuration, null, 2)}</pre>
+        </section>
+      )}
+      {editing && (
+        <section className="panel judge-config-details">
+          <div className="section-heading">
+            <h3>編輯 {judgeLabel(editing.judge)} 模型設定</h3>
+            <Button onClick={() => setEditing(null)}>收合</Button>
+          </div>
+          <JudgeConfigEditor
+            key={`${configKey(editing)}:${revision}`}
+            record={editing}
+            onCancel={() => setEditing(null)}
+            onSaved={(created) => {
+              setEditing(null);
+              setDetails(null);
+              onChanged([], created);
+            }}
+          />
         </section>
       )}
       <div className="actions judge-management-footer">

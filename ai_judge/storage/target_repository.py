@@ -28,6 +28,36 @@ class TargetRepository:
         )
         return None if row is None else dict(row)
 
+    def list_configs(self) -> list[dict]:
+        rows = self.connection.execute(
+            sa.select(target_configs).order_by(
+                target_configs.c.created_at.desc(), target_configs.c.id
+            )
+        ).mappings()
+        return [dict(row) for row in rows]
+
+    def update_config(self, identifier: UUID, payload: dict) -> bool:
+        result = self.connection.execute(
+            target_configs.update().where(target_configs.c.id == identifier).values(payload=payload)
+        )
+        return result.rowcount == 1
+
+    def delete_config(self, identifier: UUID) -> bool:
+        result = self.connection.execute(
+            target_configs.delete().where(target_configs.c.id == identifier)
+        )
+        return result.rowcount == 1
+
+    def has_loads(self, identifier: UUID) -> bool:
+        return (
+            self.connection.execute(
+                sa.select(target_loads.c.id)
+                .where(target_loads.c.model_config_id == identifier)
+                .limit(1)
+            ).first()
+            is not None
+        )
+
     def add_load(self, model_config_id: UUID, payload: dict) -> UUID:
         identifier = uuid4()
         self.connection.execute(

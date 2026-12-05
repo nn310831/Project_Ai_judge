@@ -44,6 +44,7 @@ export const errorText = (error: unknown): string => {
     invalid_risk_range: "最低風險不能大於最高風險，請修正篩選範圍。",
     evaluation_not_found: "找不到這筆評測，請核對任務 ID。",
     model_config_not_found: "找不到受測模型設定，請重新選取。",
+    model_config_in_use: "此模型設定仍被既有 load 使用，暫時無法刪除。",
     candidate_limit_exceeded:
       "候選資料超過抽樣上限，請縮小類別或檢查後端抽樣設定。",
     insufficient_candidates: "資料數量不足，請減少抽樣數量。",

@@ -6,13 +6,15 @@ import { ErrorState, Field, Pagination } from "./ui";
 export function ModelSelect({
   value,
   onChange,
+  revision = 0,
 }: {
   value: string;
   onChange: (value: string) => void;
+  revision?: number;
 }) {
   const { api } = useSession();
   const [offset, setOffset] = useState(0);
-  const state = useQuery(`${api.sessionId}:models:${offset}`, (signal) =>
+  const state = useQuery(`${api.sessionId}:models:${offset}:${revision}`, (signal) =>
     api.request<Page<ModelChoice>>(
       `/api/v1/evaluations/catalog/models?limit=20&offset=${offset}`,
       { signal },

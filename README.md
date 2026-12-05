@@ -403,7 +403,10 @@ Authorization: Bearer <AI_JUDGE_TARGET_API_TOKEN>
 
 | Method | Path | 用途 |
 |---|---|---|
-| POST／GET | `/api/v1/target-models/config/ollama`、`/.../{model_config_id}` | 保存／讀取 Ollama 設定 |
+| POST／GET | `/api/v1/target-models/config/ollama`、`/.../{model_config_id}` | 建立／讀取 Ollama 設定 |
+| GET | `/api/v1/target-models/config/ollama` | 列出目前已建立的 Ollama 設定 |
+| PUT | `/api/v1/target-models/config/ollama/{model_config_id}` | 編輯 Ollama 設定 |
+| DELETE | `/api/v1/target-models/config/ollama/{model_config_id}` | 刪除未被既有 load 使用的設定 |
 | POST | `/api/v1/target-models/load/ollama` | 凍結成功抽樣快照 |
 | POST | `/api/v1/target-models/test/ollama` | 入列多輪測試，回傳 202 |
 | GET | `/api/v1/target-models/test/ollama/{run_id}` | 查詢 B2 run 狀態 |

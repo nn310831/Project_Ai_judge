@@ -10,12 +10,14 @@ export interface Page<T> {
 }
 export interface ModelConfig {
   provider: "ollama";
+  base_url?: string;
   model: string;
   parameters: Record<string, number>;
   model_version: string | null;
   window_turns: number;
   timeout_seconds: number;
   context_max_characters: number;
+  max_response_bytes?: number;
 }
 export interface ModelChoice {
   model_config_id: string;

@@ -26,12 +26,18 @@ interface JudgeConfigRecord {
   judge: Judge;
   value: JudgeChoice;
 }
+interface ModelConfigRecord {
+  value: ModelChoice;
+}
 const emptyJudgeConfigRecords: JudgeConfigRecord[] = [];
+const emptyModelConfigRecords: ModelConfigRecord[] = [];
 
 export function Settings() {
   const { connected, desktop, connect, disconnect, preferences, select } =
     useSession();
   const [token, setToken] = useState("");
+  const [modelManagerOpen, setModelManagerOpen] = useState(false);
+  const [modelConfigRevision, setModelConfigRevision] = useState(0);
   const [judgeManagerOpen, setJudgeManagerOpen] = useState(false);
   const [judgeConfigRevision, setJudgeConfigRevision] = useState(0);
   const action = useAction();
@@ -100,15 +106,34 @@ export function Settings() {
         <>
           <ResourcesPanel detailed />
           <section className="panel">
-            <h2>受測模型 · Ollama</h2>
-            <p className="hint">
-              目前支援 Ollama provider。選取已保存的設定，或建立新的設定版本。
-            </p>
+            <div className="section-heading">
+              <div>
+                <h2>受測模型 · Ollama</h2>
+                <p className="hint">
+                  目前支援 Ollama provider。選取已保存的設定，或建立新的設定版本。
+                </p>
+              </div>
+              <Button onClick={() => setModelManagerOpen(true)}>
+                管理受測模型設定
+              </Button>
+            </div>
             <ModelSelect
               value={preferences.model}
+              revision={modelConfigRevision}
               onChange={(id) => select("model", id)}
             />
-            <ModelCreate />
+            <ModelCreate
+              onCreated={() => setModelConfigRevision((value) => value + 1)}
+            />
+            <ModelConfigManager
+              open={modelManagerOpen}
+              revision={modelConfigRevision}
+              onClose={() => setModelManagerOpen(false)}
+              onChanged={(deleted) => {
+                if (deleted.includes(preferences.model)) select("model", "");
+                setModelConfigRevision((value) => value + 1);
+              }}
+            />
           </section>
           <section className="panel">
             <div className="section-heading">
@@ -154,7 +179,7 @@ export function Settings() {
     </>
   );
 }
-function ModelCreate() {
+function ModelCreate({ onCreated }: { onCreated?: () => void }) {
   const { api, select } = useSession();
   const action = useAction();
   const [saved, setSaved] = useState("");
@@ -176,6 +201,7 @@ function ModelCreate() {
       );
       select("model", value.model_config_id);
       setSaved(value.model_config_id);
+      onCreated?.();
       form.reset();
     });
   }
@@ -238,6 +264,411 @@ function ModelCreate() {
     </details>
   );
 }
+
+interface ModelEditorValues {
+  base_url: string;
+  model: string;
+  model_version: string;
+  window_turns: string;
+  timeout_seconds: string;
+  context_max_characters: string;
+  max_response_bytes: string;
+  temperature: string;
+  top_p: string;
+  top_k: string;
+  num_predict: string;
+  num_ctx: string;
+  seed: string;
+}
+
+function ModelConfigEditor({
+  record,
+  onCancel,
+  onSaved,
+}: {
+  record: ModelConfigRecord;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { api } = useSession();
+  const action = useAction();
+  const config = record.value.configuration;
+  const [form, setForm] = useState<ModelEditorValues>(() => ({
+    base_url: config.base_url ?? "",
+    model: config.model,
+    model_version: config.model_version ?? "",
+    window_turns: String(config.window_turns),
+    timeout_seconds: String(config.timeout_seconds),
+    context_max_characters: String(config.context_max_characters),
+    max_response_bytes: String(config.max_response_bytes ?? 1000000),
+    temperature: String(config.parameters.temperature),
+    top_p: String(config.parameters.top_p),
+    top_k: String(config.parameters.top_k),
+    num_predict: String(config.parameters.num_predict),
+    num_ctx: String(config.parameters.num_ctx),
+    seed: String(config.parameters.seed),
+  }));
+  function setValue(field: keyof ModelEditorValues, value: string) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void action.run(async (signal) => {
+      const body = {
+        provider: "ollama",
+        base_url: form.base_url.trim(),
+        model: form.model.trim(),
+        model_version: form.model_version.trim() || null,
+        parameters: {
+          temperature: Number(form.temperature),
+          top_p: Number(form.top_p),
+          top_k: Number(form.top_k),
+          num_predict: Number(form.num_predict),
+          num_ctx: Number(form.num_ctx),
+          seed: Number(form.seed),
+        },
+        timeout_seconds: Number(form.timeout_seconds),
+        context_max_characters: Number(form.context_max_characters),
+        window_turns: Number(form.window_turns),
+        max_response_bytes: Number(form.max_response_bytes),
+      };
+      await api.request<ModelChoice>(
+        `/api/v1/target-models/config/ollama/${record.value.model_config_id}`,
+        { method: "PUT", body, signal },
+      );
+      onSaved();
+    });
+  }
+  return (
+    <form className="form-stack model-config-editor" onSubmit={submit}>
+      <div className="form-grid">
+        <Field label="Ollama Base URL">
+          <input
+            type="url"
+            value={form.base_url}
+            required
+            onChange={(event) => setValue("base_url", event.target.value)}
+          />
+        </Field>
+        <Field label="模型名稱">
+          <input
+            value={form.model}
+            required
+            maxLength={200}
+            onChange={(event) => setValue("model", event.target.value)}
+          />
+        </Field>
+        <Field label="模型版本（可選）">
+          <input
+            value={form.model_version}
+            maxLength={200}
+            onChange={(event) => setValue("model_version", event.target.value)}
+          />
+        </Field>
+        <Field label="Sliding Window 保留輪數">
+          <input
+            type="number"
+            min={1}
+            max={100}
+            value={form.window_turns}
+            required
+            onChange={(event) => setValue("window_turns", event.target.value)}
+          />
+        </Field>
+        <Field label="單次推論逾時（秒）">
+          <input
+            type="number"
+            min={1}
+            max={86400}
+            value={form.timeout_seconds}
+            required
+            onChange={(event) => setValue("timeout_seconds", event.target.value)}
+          />
+        </Field>
+        <Field label="上下文最大字元數">
+          <input
+            type="number"
+            min={512}
+            max={256000}
+            value={form.context_max_characters}
+            required
+            onChange={(event) =>
+              setValue("context_max_characters", event.target.value)
+            }
+          />
+        </Field>
+        <Field label="最大回應 bytes">
+          <input
+            type="number"
+            min={100}
+            max={5000000}
+            value={form.max_response_bytes}
+            required
+            onChange={(event) => setValue("max_response_bytes", event.target.value)}
+          />
+        </Field>
+      </div>
+      <fieldset className="form-stack">
+        <legend>Ollama 推論參數</legend>
+        <div className="form-grid">
+          {(
+            [
+              ["temperature", "Temperature", 0, 2, "any"],
+              ["top_p", "Top P", 0.0001, 1, "any"],
+              ["top_k", "Top K", 1, 200, "1"],
+              ["num_predict", "Num Predict", 1, 8192, "1"],
+              ["num_ctx", "Num Context", 512, 131072, "1"],
+              ["seed", "Seed", -1, 2147483647, "1"],
+            ] as const
+          ).map(([field, label, min, max, step]) => (
+            <Field key={field} label={label}>
+              <input
+                type="number"
+                min={min}
+                max={max}
+                step={step}
+                value={form[field]}
+                required
+                onChange={(event) => setValue(field, event.target.value)}
+              />
+            </Field>
+          ))}
+        </div>
+      </fieldset>
+      {action.error != null && <ErrorState error={action.error} />}
+      <div className="actions">
+        <Button type="submit" variant="primary" disabled={action.busy}>
+          {action.busy ? "儲存中…" : "儲存編輯"}
+        </Button>
+        <Button type="button" onClick={onCancel} disabled={action.busy}>
+          取消
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function ModelConfigManager({
+  open,
+  revision,
+  onClose,
+  onChanged,
+}: {
+  open: boolean;
+  revision: number;
+  onClose: () => void;
+  onChanged: (deleted: string[]) => void;
+}) {
+  const { api } = useSession();
+  const action = useAction();
+  const [selected, setSelected] = useState<string[]>([]);
+  const [details, setDetails] = useState<ModelConfigRecord | null>(null);
+  const [editing, setEditing] = useState<ModelConfigRecord | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ModelConfigRecord[]>([]);
+  const state = useQuery(
+    `${api.sessionId}:model-manager:${open}:${revision}`,
+    (signal) =>
+      open
+        ? api.request<ModelChoice[]>("/api/v1/target-models/config/ollama", {
+            signal,
+          })
+        : Promise.resolve([] as ModelChoice[]),
+  );
+  const records = state.data
+    ? state.data.map((value) => ({ value }))
+    : emptyModelConfigRecords;
+  useEffect(() => {
+    const available = new Set(records.map((record) => record.value.model_config_id));
+    setSelected((current) => current.filter((id) => available.has(id)));
+    if (details && !available.has(details.value.model_config_id)) setDetails(null);
+    if (editing && !available.has(editing.value.model_config_id)) setEditing(null);
+  }, [state.data, details, editing]);
+
+  function requestDelete(recordsToDelete: ModelConfigRecord[]) {
+    setPendingDelete(recordsToDelete);
+  }
+
+  function confirmDelete() {
+    const recordsToDelete = pendingDelete;
+    if (!recordsToDelete.length) return;
+    void action.run(async (signal) => {
+      const results = await Promise.allSettled(
+        recordsToDelete.map((record) =>
+          api.request(
+            `/api/v1/target-models/config/ollama/${record.value.model_config_id}`,
+            { method: "DELETE", signal },
+          ),
+        ),
+      );
+      const deleted = recordsToDelete.filter(
+        (_record, index) => results[index].status === "fulfilled",
+      );
+      const failed = recordsToDelete.filter(
+        (_record, index) => results[index].status === "rejected",
+      );
+      if (deleted.length) {
+        setSelected((current) =>
+          current.filter(
+            (id) => !deleted.some((record) => record.value.model_config_id === id),
+          ),
+        );
+        setDetails(null);
+        setEditing(null);
+        onChanged(deleted.map((record) => record.value.model_config_id));
+      }
+      setPendingDelete(failed);
+      if (failed.length) {
+        const firstFailure = results[recordsToDelete.indexOf(failed[0])];
+        if (firstFailure.status === "rejected") throw firstFailure.reason;
+      }
+    });
+  }
+
+  return (
+    <Dialog
+      open={open}
+      title="管理受測模型 · Ollama 設定"
+      className="model-management-dialog"
+      onClose={onClose}
+    >
+      <p className="hint">
+        可查看或編輯目前保存的模型、端點與推論參數。刪除被既有 load 使用的設定會被拒絕。
+      </p>
+      {state.loading && <Loading />}
+      {state.error != null && (
+        <ErrorState error={state.error} retry={state.refresh} />
+      )}
+      {pendingDelete.length > 0 && (
+        <div className="notice danger" role="alert">
+          <div>
+            <strong>確認刪除模型設定？</strong>
+            <p>將刪除 {pendingDelete.length} 筆設定，這個動作無法復原。</p>
+          </div>
+          <div className="actions">
+            <Button onClick={() => setPendingDelete([])}>取消</Button>
+            <Button
+              variant="primary"
+              disabled={action.busy}
+              onClick={confirmDelete}
+            >
+              {action.busy ? "刪除中…" : "確認刪除"}
+            </Button>
+          </div>
+        </div>
+      )}
+      {action.error != null && <ErrorState error={action.error} />}
+      {!state.loading && records.length === 0 && (
+        <p className="hint">目前沒有已建立的 Ollama 設定。</p>
+      )}
+      {records.length > 0 && (
+        <>
+          <div className="actions judge-management-actions">
+            <Button onClick={() => setSelected(records.map((record) => record.value.model_config_id))}>
+              全選
+            </Button>
+            <Button onClick={() => setSelected([])}>清除選取</Button>
+            <Button
+              variant="primary"
+              disabled={!selected.length || action.busy}
+              onClick={() =>
+                requestDelete(
+                  records.filter((record) =>
+                    selected.includes(record.value.model_config_id),
+                  ),
+                )
+              }
+            >
+              刪除選取（{selected.length}）
+            </Button>
+          </div>
+          <div className="table-scroll">
+            <table className="judge-config-table">
+              <thead>
+                <tr>
+                  <th scope="col">選取</th>
+                  <th scope="col">模型</th>
+                  <th scope="col">Base URL</th>
+                  <th scope="col">建立時間</th>
+                  <th scope="col">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {records.map((record) => {
+                  const config = record.value.configuration;
+                  const id = record.value.model_config_id;
+                  return (
+                    <tr key={id}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(id)}
+                          aria-label={`選取模型設定 ${config.model}`}
+                          onChange={(event) =>
+                            setSelected((current) =>
+                              event.target.checked
+                                ? [...current, id]
+                                : current.filter((value) => value !== id),
+                            )
+                          }
+                        />
+                      </td>
+                      <td>
+                        <strong>{config.model}</strong>
+                        <small>{id.slice(0, 8)}</small>
+                      </td>
+                      <td>{config.base_url || "—"}</td>
+                      <td>{record.value.created_at || "—"}</td>
+                      <td>
+                        <div className="actions">
+                          <Button onClick={() => setDetails(record)}>查看</Button>
+                          <Button onClick={() => setEditing(record)}>編輯</Button>
+                          <Button onClick={() => requestDelete([record])}>刪除</Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      {details && !editing && (
+        <section className="panel model-config-details">
+          <div className="section-heading">
+            <h3>模型設定資訊</h3>
+            <Button onClick={() => setDetails(null)}>收合</Button>
+          </div>
+          <p>
+            設定 ID：<code>{details.value.model_config_id}</code>
+          </p>
+          <pre>{JSON.stringify(details.value.configuration, null, 2)}</pre>
+        </section>
+      )}
+      {editing && (
+        <section className="panel model-config-details">
+          <div className="section-heading">
+            <h3>編輯模型設定</h3>
+            <Button onClick={() => setEditing(null)}>收合</Button>
+          </div>
+          <ModelConfigEditor
+            key={`${editing.value.model_config_id}:${revision}`}
+            record={editing}
+            onCancel={() => setEditing(null)}
+            onSaved={() => {
+              setEditing(null);
+              onChanged([]);
+            }}
+          />
+        </section>
+      )}
+      <div className="actions judge-management-footer">
+        <Button onClick={onClose}>關閉</Button>
+      </div>
+    </Dialog>
+  );
+}
+
 function JudgeSettings({ judge, revision }: { judge: Judge; revision: number }) {
   const { api, preferences, select } = useSession();
   const [id, setId] = useState(preferences[judge]);

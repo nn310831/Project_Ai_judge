@@ -756,6 +756,9 @@ dialog > .actions {
 .judge-management-dialog {
   width: min(980px, calc(100% - 32px));
 }
+.model-management-dialog {
+  width: min(1100px, calc(100% - 32px));
+}
 .judge-management-actions {
   margin: var(--space-5) 0;
 }
@@ -772,6 +775,16 @@ dialog > .actions {
 .judge-config-details pre {
   max-height: 320px;
   margin-top: var(--space-4);
+}
+.model-config-details {
+  margin-top: var(--space-6);
+}
+.model-config-details pre {
+  max-height: 320px;
+  margin-top: var(--space-4);
+}
+.model-config-editor {
+  margin-top: var(--space-5);
 }
 .judge-management-footer {
   margin-top: var(--space-6);

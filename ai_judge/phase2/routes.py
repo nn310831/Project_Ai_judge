@@ -60,10 +60,39 @@ class ConfigurationResult(BaseModel):
     configuration: TargetConfig
 
 
+class ConfigurationListItem(ConfigurationResult):
+    created_at: datetime
+
+
+class ConfigurationDeleteResponse(BaseModel):
+    model_config_id: UUID
+    deleted: bool
+
+
 @router.post("/config/ollama", status_code=201, response_model=ConfigurationResult)
 def create_config(body: TargetConfig, request: Request):
     service = ConfigurationService(request.app.state.database, request.app.state.target_settings)
     return {"model_config_id": service.create(body), "configuration": body}
+
+
+@router.get("/config/ollama", response_model=list[ConfigurationListItem])
+def list_configs(request: Request):
+    service = ConfigurationService(request.app.state.database, request.app.state.target_settings)
+    return service.list()
+
+
+@router.put("/config/ollama/{model_config_id}", response_model=ConfigurationResult)
+def update_config(model_config_id: UUID, body: TargetConfig, request: Request):
+    service = ConfigurationService(request.app.state.database, request.app.state.target_settings)
+    service.update(model_config_id, body)
+    return {"model_config_id": model_config_id, "configuration": body}
+
+
+@router.delete("/config/ollama/{model_config_id}", response_model=ConfigurationDeleteResponse)
+def delete_config(model_config_id: UUID, request: Request):
+    service = ConfigurationService(request.app.state.database, request.app.state.target_settings)
+    service.delete(model_config_id)
+    return {"model_config_id": model_config_id, "deleted": True}
 
 
 @router.get("/config/ollama/{model_config_id}", response_model=ConfigurationResult)

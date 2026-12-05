@@ -1,8 +1,8 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ApiClient } from "../api/client";
 import { useQuery } from "../api/useQuery";
 import { useAction } from "../api/useAction";
-import { Button, ErrorState, Field, Loading } from "../components/ui";
+import { Button, Dialog, ErrorState, Field, Loading } from "../components/ui";
 
 export const desktopMode = !!document.querySelector(
   'meta[name="ai-judge-desktop"]',
@@ -38,7 +38,23 @@ export function DesktopGate({ children }: { children: ReactNode }) {
     await api.request("/desktop/session", { signal });
     return api.request<Status>("/desktop/status", { signal });
   });
-  const [settings, showSettings] = useState(false);
+  const configuration = useQuery(
+    `desktop-settings-gate:${revision}`,
+    (signal) => api.request<Configuration>("/desktop/settings", { signal }),
+  );
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [autoOpened, setAutoOpened] = useState(false);
+  useEffect(() => {
+    if (
+      !autoOpened &&
+      !configuration.loading &&
+      configuration.data &&
+      !configuration.data.database_configured
+    ) {
+      setSettingsOpen(true);
+      setAutoOpened(true);
+    }
+  }, [autoOpened, configuration.data, configuration.loading]);
   if (state.loading) return <Loading />;
   const ready = state.data?.database === "ready";
   return (
@@ -48,18 +64,22 @@ export function DesktopGate({ children }: { children: ReactNode }) {
           AI Judge 桌面版 {state.data?.version} · worker{" "}
           {state.data?.worker ?? "未連接"}
         </span>
-        <Button onClick={() => showSettings(!settings)}>
-          {settings ? "收合本機設定" : "本機啟動設定"}
-        </Button>
+        <Button onClick={() => setSettingsOpen(true)}>本機啟動設定</Button>
         <Button onClick={() => setRevision((v) => v + 1)}>重新檢查</Button>
       </div>
       {state.error != null && (
         <ErrorState error={state.error} retry={state.refresh} />
       )}
-      {(!ready || settings) && (
+      <Dialog
+        open={settingsOpen}
+        title="本機環境與啟動設定"
+        className="desktop-settings-dialog"
+        onClose={() => {
+          if (ready) setSettingsOpen(false);
+        }}
+      >
         <div className="desktop-setup">
           <section className="panel">
-            <h1>本機環境與啟動設定</h1>
             <p>
               API 與 worker 由此軟體管理。請先準備 PostgreSQL、Ollama 及完整
               AffordRank 權重；不會自動安裝、下載或切換成 mock。
@@ -87,9 +107,16 @@ export function DesktopGate({ children }: { children: ReactNode }) {
             )}
             <Retry onDone={() => setRevision((v) => v + 1)} />
           </section>
-          <ConfigurationForm />
+          <ConfigurationForm
+            onSaved={() => setRevision((v) => v + 1)}
+          />
+          {ready && (
+            <div className="actions">
+              <Button onClick={() => setSettingsOpen(false)}>關閉</Button>
+            </div>
+          )}
         </div>
-      )}
+      </Dialog>
       {state.data?.restart_required && (
         <p className="notice attention">
           設定已更新，請關閉並重新啟動軟體套用；目前任務仍沿用原設定。
@@ -122,7 +149,7 @@ function Retry({ onDone }: { onDone: () => void }) {
     </>
   );
 }
-function ConfigurationForm() {
+function ConfigurationForm({ onSaved }: { onSaved?: () => void }) {
   const state = useQuery("desktop-settings", (signal) =>
     api.request<Configuration>("/desktop/settings", { signal }),
   );
@@ -156,6 +183,7 @@ function ConfigurationForm() {
       });
       (form.elements.namedItem("database_url") as HTMLInputElement).value = "";
       setSaved(true);
+      onSaved?.();
     });
   }
   if (state.loading) return <Loading />;

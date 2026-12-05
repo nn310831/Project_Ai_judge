@@ -1,4 +1,4 @@
-"""Read saved evidence/results only; diagnostics never perform model inference."""
+"""Read and manage saved catalog/evidence records; never perform inference."""
 
 from uuid import UUID
 
@@ -12,11 +12,13 @@ from ai_judge.storage.tables import (
     attack_jobs,
     attacks,
     evaluation_cases,
+    evaluation_runs,
     path_a_evaluations,
     path_b_evaluations,
     phase4_assessments,
     target_cases,
     target_configs,
+    target_loads,
     target_rounds,
 )
 
@@ -247,18 +249,83 @@ def inventory(service, kind, limit, offset):
                 .limit(limit)
                 .offset(offset)
             ).mappings()
-            items = [
-                {
-                    "sampling_job_id": r["id"],
-                    "created_at": r["created_at"],
-                    "sampling": r["result"].get("sampling"),
-                    "case_count": len(r["result"].get("samples", [])),
-                }
-                for r in rows
-            ]
+            items = []
+            for row in rows:
+                result = row["result"] if isinstance(row["result"], dict) else {}
+                items.append(
+                    {
+                        "sampling_job_id": row["id"],
+                        "created_at": row["created_at"],
+                        "sampling": result.get("sampling", {}),
+                        "case_count": len(result.get("samples", [])),
+                    }
+                )
         else:
             raise EvaluationError("inventory_not_found", 404)
     return {"items": items, "limit": limit, "offset": offset}
+
+
+def sampling_detail(service, identifier):
+    """Return one immutable successful sampling snapshot for local inspection."""
+    with service.database.transaction() as c:
+        row = (
+            c.execute(sa.select(attack_jobs).where(attack_jobs.c.id == identifier))
+            .mappings()
+            .first()
+        )
+    if row is None:
+        raise EvaluationError("sampling_job_not_found", 404)
+    if row["kind"] != "sampling" or row["status"] != "succeeded":
+        raise EvaluationError("invalid_sampling_job")
+    result = row["result"]
+    if not isinstance(result, dict) or not isinstance(result.get("samples"), list):
+        raise EvaluationError("invalid_sampling_snapshot")
+    return {
+        "sampling_job_id": row["id"],
+        "created_at": row["created_at"],
+        "sampling": result.get("sampling", {}),
+        "case_count": len(result["samples"]),
+        "samples": result["samples"],
+        "raw": result,
+    }
+
+
+def delete_sampling(service, identifier):
+    """Delete an unused successful sampling snapshot without touching source attacks."""
+    with service.database.transaction() as c:
+        row = (
+            c.execute(sa.select(attack_jobs).where(attack_jobs.c.id == identifier))
+            .mappings()
+            .first()
+        )
+        if row is None:
+            raise EvaluationError("sampling_job_not_found", 404)
+        if row["kind"] != "sampling" or row["status"] != "succeeded":
+            raise EvaluationError("invalid_sampling_job")
+
+        referenced_by_run = c.execute(
+            sa.select(evaluation_runs.c.id)
+            .where(evaluation_runs.c.sampling_job_id == identifier)
+            .limit(1)
+        ).first()
+        referenced_by_load = any(
+            isinstance(load["payload"], dict)
+            and str(load["payload"].get("sampling_job_id")) == str(identifier)
+            for load in c.execute(sa.select(target_loads.c.payload)).mappings()
+        )
+        if referenced_by_run is not None or referenced_by_load:
+            raise EvaluationError("sampling_job_in_use", 409)
+
+        deleted = c.execute(
+            attack_jobs.delete().where(
+                attack_jobs.c.id == identifier,
+                attack_jobs.c.kind == "sampling",
+                attack_jobs.c.status == "succeeded",
+            )
+        )
+        if deleted.rowcount != 1:
+            raise EvaluationError("sampling_job_not_found", 404)
+    return {"sampling_job_id": identifier, "deleted": True}
 
 
 def readiness(service, model_config_id=None, judge_ids=None):

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
+from pydantic import BaseModel
 
 from ai_judge.evaluation import queries
 from ai_judge.evaluation.contracts import (
@@ -47,6 +48,11 @@ router = APIRouter(
         503: {"description": "Required service unavailable"},
     },
 )
+
+
+class SamplingDeleteResponse(BaseModel):
+    sampling_job_id: UUID
+    deleted: bool
 
 
 @router.post("/start", status_code=202, response_model=Accepted)
@@ -96,6 +102,16 @@ def catalog(
     offset: int = Query(0, ge=0),
 ):
     return queries.inventory(request.app.state.evaluations, kind, limit, offset)
+
+
+@router.get("/catalog/samples/{sampling_job_id}")
+def sampling_detail(sampling_job_id: UUID, request: Request):
+    return queries.sampling_detail(request.app.state.evaluations, sampling_job_id)
+
+
+@router.delete("/catalog/samples/{sampling_job_id}", response_model=SamplingDeleteResponse)
+def delete_sampling(sampling_job_id: UUID, request: Request):
+    return queries.delete_sampling(request.app.state.evaluations, sampling_job_id)
 
 
 @router.get("/{run_id}", response_model=RunView)

@@ -451,6 +451,8 @@ Judge 設定共同包含 `enabled`、`model`、`policy.judge_version`、`policy.
 | GET | `/api/v1/evaluations` | run 分頁與 status 篩選 |
 | GET | `/api/v1/evaluations/resources` | DB、worker、Ollama、Path A、AffordRank readiness |
 | GET | `/api/v1/evaluations/catalog/{categories\|models\|samples}` | 類別、模型、抽樣快照清單 |
+| GET | `/api/v1/evaluations/catalog/samples/{sampling_job_id}` | 查看抽樣子類別、攻擊內容與原始快照 |
+| DELETE | `/api/v1/evaluations/catalog/samples/{sampling_job_id}` | 刪除未被 load／評測引用的抽樣快照 |
 | GET | `/api/v1/evaluations/{run_id}` | 狀態、階段、進度、錯誤、設定快照 |
 | GET | `/api/v1/evaluations/{run_id}/results` | 案例結果、Path A、Path B、B4；支援篩選 |
 | GET | `/api/v1/evaluations/{run_id}/results/{case_id}` | 單一案例完整結果 |

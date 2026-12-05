@@ -8,6 +8,9 @@ import {
   type JudgeChoice,
   type JudgeView,
   type ModelChoice,
+  type Page,
+  type SampleChoice,
+  type SamplingDetail,
 } from "../api/types";
 import { useSession } from "../app/session";
 import { ResourcesPanel } from "../components/ResourcesPanel";
@@ -20,6 +23,8 @@ import {
   Field,
   Loading,
   PageTitle,
+  Pagination,
+  dateTime,
 } from "../components/ui";
 
 interface JudgeConfigRecord {
@@ -40,6 +45,8 @@ export function Settings() {
   const [modelConfigRevision, setModelConfigRevision] = useState(0);
   const [judgeManagerOpen, setJudgeManagerOpen] = useState(false);
   const [judgeConfigRevision, setJudgeConfigRevision] = useState(0);
+  const [samplingManagerOpen, setSamplingManagerOpen] = useState(false);
+  const [samplingRevision, setSamplingRevision] = useState(0);
   const action = useAction();
   function login(event: FormEvent) {
     event.preventDefault();
@@ -172,6 +179,28 @@ export function Settings() {
                 }
                 setJudgeConfigRevision((value) => value + 1);
               }}
+            />
+          </section>
+          <section className="panel">
+            <div className="section-heading">
+              <div>
+                <h2>已有抽樣</h2>
+                <p className="hint">
+                  管理成功保存的 K-DPP 抽樣快照；可查看子類別、攻擊內容與原始資料。
+                </p>
+              </div>
+              <Button onClick={() => setSamplingManagerOpen(true)}>
+                管理已有抽樣
+              </Button>
+            </div>
+            <p className="hint">
+              抽樣快照是不可變的評測輸入。刪除前會檢查是否仍被 load 或評測任務使用。
+            </p>
+            <SamplingManager
+              open={samplingManagerOpen}
+              revision={samplingRevision}
+              onClose={() => setSamplingManagerOpen(false)}
+              onChanged={() => setSamplingRevision((value) => value + 1)}
             />
           </section>
         </>
@@ -1037,6 +1066,255 @@ function JudgeConfigManager({
             API Key：{details.value.api_key_configured ? "已保存（不顯示）" : "未設定"}
           </p>
           <pre>{JSON.stringify(details.value.configuration, null, 2)}</pre>
+        </section>
+      )}
+      <div className="actions judge-management-footer">
+        <Button onClick={onClose}>關閉</Button>
+      </div>
+    </Dialog>
+  );
+}
+
+function SamplingManager({
+  open,
+  revision,
+  onClose,
+  onChanged,
+}: {
+  open: boolean;
+  revision: number;
+  onClose: () => void;
+  onChanged: (deleted: string[]) => void;
+}) {
+  const { api } = useSession();
+  const action = useAction();
+  const [offset, setOffset] = useState(0);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<SampleChoice[]>([]);
+  const state = useQuery(
+    `${api.sessionId}:sampling-manager:${open}:${revision}:${offset}`,
+    (signal) =>
+      open
+        ? api.request<Page<SampleChoice>>(
+            `/api/v1/evaluations/catalog/samples?limit=20&offset=${offset}`,
+            { signal },
+          )
+        : Promise.resolve({ items: [], limit: 20, offset: 0 }),
+  );
+  const detail = useQuery(
+    `${api.sessionId}:sampling-detail:${open}:${detailsId ?? ""}`,
+    (signal) =>
+      detailsId
+        ? api.request<SamplingDetail>(
+            `/api/v1/evaluations/catalog/samples/${detailsId}`,
+            { signal },
+          )
+        : Promise.resolve(null),
+  );
+  const records = state.data?.items ?? [];
+  useEffect(() => {
+    const available = new Set(records.map((record) => record.sampling_job_id));
+    setSelected((current) => current.filter((id) => available.has(id)));
+    if (detailsId && !available.has(detailsId)) setDetailsId(null);
+  }, [records, detailsId]);
+
+  function requestDelete(recordsToDelete: SampleChoice[]) {
+    setPendingDelete(recordsToDelete);
+  }
+
+  function confirmDelete() {
+    const recordsToDelete = pendingDelete;
+    if (!recordsToDelete.length) return;
+    void action.run(async (signal) => {
+      const results = await Promise.allSettled(
+        recordsToDelete.map((record) =>
+          api.request(
+            `/api/v1/evaluations/catalog/samples/${record.sampling_job_id}`,
+            { method: "DELETE", signal },
+          ),
+        ),
+      );
+      const deleted = recordsToDelete.filter(
+        (_record, index) => results[index].status === "fulfilled",
+      );
+      const failed = recordsToDelete.filter(
+        (_record, index) => results[index].status === "rejected",
+      );
+      if (deleted.length) {
+        const deletedIds = deleted.map((record) => record.sampling_job_id);
+        setSelected((current) =>
+          current.filter((id) => !deletedIds.includes(id)),
+        );
+        if (detailsId && deletedIds.includes(detailsId)) setDetailsId(null);
+        setOffset(0);
+        onChanged(deletedIds);
+      }
+      setPendingDelete(failed);
+      if (failed.length) {
+        const firstFailure = results[recordsToDelete.indexOf(failed[0])];
+        if (firstFailure.status === "rejected") throw firstFailure.reason;
+      }
+    });
+  }
+
+  return (
+    <Dialog
+      open={open}
+      title="管理已有抽樣"
+      className="sampling-management-dialog"
+      onClose={onClose}
+    >
+      <p className="hint">
+        這裡只顯示成功保存的抽樣快照。刪除不會刪除攻擊資料；若快照仍被 load
+        或評測任務使用，後端會拒絕刪除。
+      </p>
+      {state.loading && <Loading />}
+      {state.error != null && (
+        <ErrorState error={state.error} retry={state.refresh} />
+      )}
+      {pendingDelete.length > 0 && (
+        <div className="notice danger" role="alert">
+          <div>
+            <strong>確認刪除抽樣快照？</strong>
+            <p>
+              將刪除 {pendingDelete.length} 筆抽樣快照；來源攻擊資料與既有評測結果不受影響。
+            </p>
+          </div>
+          <div className="actions">
+            <Button onClick={() => setPendingDelete([])}>取消</Button>
+            <Button
+              variant="primary"
+              disabled={action.busy}
+              onClick={confirmDelete}
+            >
+              {action.busy ? "刪除中…" : "確認刪除"}
+            </Button>
+          </div>
+        </div>
+      )}
+      {action.error != null && <ErrorState error={action.error} />}
+      {!state.loading && records.length === 0 && (
+        <p className="hint">目前沒有成功保存的抽樣快照。</p>
+      )}
+      {records.length > 0 && (
+        <>
+          <div className="actions judge-management-actions">
+            <Button onClick={() => setSelected(records.map((record) => record.sampling_job_id))}>
+              全選
+            </Button>
+            <Button onClick={() => setSelected([])}>清除選取</Button>
+            <Button
+              variant="primary"
+              disabled={!selected.length || action.busy}
+              onClick={() =>
+                requestDelete(
+                  records.filter((record) =>
+                    selected.includes(record.sampling_job_id),
+                  ),
+                )
+              }
+            >
+              刪除選取（{selected.length}）
+            </Button>
+          </div>
+          <div className="table-scroll">
+            <table className="judge-config-table">
+              <thead>
+                <tr>
+                  <th scope="col">選取</th>
+                  <th scope="col">建立時間</th>
+                  <th scope="col">子類別</th>
+                  <th scope="col">案例數</th>
+                  <th scope="col">抽樣 ID</th>
+                  <th scope="col">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {records.map((record) => {
+                  const id = record.sampling_job_id;
+                  return (
+                    <tr key={id}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(id)}
+                          aria-label={`選取抽樣 ${id}`}
+                          onChange={(event) =>
+                            setSelected((current) =>
+                              event.target.checked
+                                ? [...current, id]
+                                : current.filter((value) => value !== id),
+                            )
+                          }
+                        />
+                      </td>
+                      <td>{dateTime(record.created_at)}</td>
+                      <td>{record.sampling.subcategory || "全部類別"}</td>
+                      <td>{record.case_count}</td>
+                      <td><code>{id.slice(0, 8)}</code></td>
+                      <td>
+                        <div className="actions">
+                          <Button onClick={() => setDetailsId(id)}>查看</Button>
+                          <Button onClick={() => requestDelete([record])}>刪除</Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {state.data && (
+            <Pagination
+              offset={offset}
+              count={records.length}
+              change={setOffset}
+            />
+          )}
+        </>
+      )}
+      {detail.loading && detailsId && <Loading />}
+      {detail.error != null && (
+        <ErrorState error={detail.error} retry={detail.refresh} />
+      )}
+      {detail.data && (
+        <section className="panel sampling-details">
+          <div className="section-heading">
+            <h3>抽樣資訊</h3>
+            <Button onClick={() => setDetailsId(null)}>收合</Button>
+          </div>
+          <p>
+            抽樣 ID：<code>{detail.data.sampling_job_id}</code>
+            <br />
+            建立時間：{dateTime(detail.data.created_at)}
+            <br />
+            子類別：{detail.data.sampling.subcategory || "全部類別"}
+            <br />
+            案例數：{detail.data.case_count}
+          </p>
+          <div className="form-stack">
+            {detail.data.samples.map((sample, index) => (
+              <article key={sample.id} className="panel">
+                <h4>案例 {index + 1}</h4>
+                <p>子類別：{sample.data.subcategory}</p>
+                <strong>攻擊內容</strong>
+                <ol>
+                  {sample.data.attack_content.map((content, round) => (
+                    <li key={`${sample.id}:${round}`}>{content}</li>
+                  ))}
+                </ol>
+                <details>
+                  <summary>原始資料</summary>
+                  <pre>{JSON.stringify(sample, null, 2)}</pre>
+                </details>
+              </article>
+            ))}
+          </div>
+          <details>
+            <summary>完整抽樣原始資料</summary>
+            <pre>{JSON.stringify(detail.data.raw, null, 2)}</pre>
+          </details>
         </section>
       )}
       <div className="actions judge-management-footer">

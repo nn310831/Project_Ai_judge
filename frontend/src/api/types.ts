@@ -30,6 +30,13 @@ export interface SampleChoice {
   created_at: string;
   sampling: { seed?: number | LosslessNumber; subcategory?: string | null };
 }
+export interface SamplingDetail extends SampleChoice {
+  samples: Array<{
+    id: string;
+    data: { subcategory: string; attack_content: string[] };
+  }>;
+  raw: Record<string, unknown>;
+}
 export interface EvaluationRequest {
   provider: "ollama";
   model_config_id: string;

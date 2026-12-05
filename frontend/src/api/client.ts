@@ -45,6 +45,10 @@ export const errorText = (error: unknown): string => {
     evaluation_not_found: "找不到這筆評測，請核對任務 ID。",
     model_config_not_found: "找不到受測模型設定，請重新選取。",
     model_config_in_use: "此模型設定仍被既有 load 使用，暫時無法刪除。",
+    sampling_job_in_use: "此抽樣仍被既有 load 或評測任務使用，暫時無法刪除。",
+    sampling_job_not_found: "找不到這筆抽樣快照，請重新整理列表。",
+    invalid_sampling_job: "這筆資料不是可管理的成功抽樣快照。",
+    invalid_sampling_snapshot: "抽樣快照資料格式不完整，無法查看。",
     candidate_limit_exceeded:
       "候選資料超過抽樣上限，請縮小類別或檢查後端抽樣設定。",
     insufficient_candidates: "資料數量不足，請減少抽樣數量。",

@@ -33,3 +33,7 @@ tmp/
 checkpoints/
 models/
 lora_adapters/
+
+CODEX_E2E_IMPLEMENTATION_PLAN.md
+CODEX_IMPLEMENTATION_PLAN.md
+PROGRESS.md

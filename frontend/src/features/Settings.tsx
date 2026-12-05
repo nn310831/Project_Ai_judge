@@ -36,6 +36,7 @@ interface ModelConfigRecord {
 }
 const emptyJudgeConfigRecords: JudgeConfigRecord[] = [];
 const emptyModelConfigRecords: ModelConfigRecord[] = [];
+const emptySamplingRecords: SampleChoice[] = [];
 
 export function Settings() {
   const { connected, desktop, connect, disconnect, preferences, select } =
@@ -1112,7 +1113,7 @@ function SamplingManager({
           )
         : Promise.resolve(null),
   );
-  const records = state.data?.items ?? [];
+  const records = state.data?.items ?? emptySamplingRecords;
   useEffect(() => {
     const available = new Set(records.map((record) => record.sampling_job_id));
     setSelected((current) => current.filter((id) => available.has(id)));

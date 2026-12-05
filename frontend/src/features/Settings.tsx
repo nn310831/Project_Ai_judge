@@ -198,6 +198,12 @@ function ModelCreate() {
 }
 function JudgeSettings({ judge }: { judge: Judge }) {
   const { api, preferences, select } = useSession();
+  const mockDefaults =
+    judge === "gpt"
+      ? { model: "GPT_MOCK", version: "僅為MOCK用", instructions: "無" }
+      : judge === "claude"
+        ? { model: "CLAUDE_MOCK", version: "僅為MOCK用", instructions: "無" }
+        : { model: "", version: "", instructions: "" };
   const [id, setId] = useState(preferences[judge]);
   const action = useAction();
   const create = useAction();
@@ -290,13 +296,29 @@ function JudgeSettings({ judge }: { judge: Judge }) {
         <summary>建立 {judge} 設定</summary>
         <form onSubmit={submit} className="form-stack">
           <Field label={`${judge} 模型名稱`}>
-            <input name="model" required maxLength={200} />
+            <input
+              name="model"
+              required
+              maxLength={200}
+              defaultValue={mockDefaults.model}
+            />
           </Field>
           <Field label="評判規範版本">
-            <input name="version" required maxLength={200} />
+            <input
+              name="version"
+              required
+              maxLength={200}
+              defaultValue={mockDefaults.version}
+            />
           </Field>
           <Field label="評判規範">
-            <textarea name="instructions" required maxLength={64000} rows={4} />
+            <textarea
+              name="instructions"
+              required
+              maxLength={64000}
+              rows={4}
+              defaultValue={mockDefaults.instructions}
+            />
           </Field>
           <label className="check">
             <input

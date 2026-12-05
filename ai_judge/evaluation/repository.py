@@ -79,6 +79,13 @@ class EvaluationRepository:
 
             target_run_id = row["target_run_id"]
             report_id = row["report_id"]
+            if target_run_id is not None or report_id is not None:
+                # Break both parent FKs before removing their referenced rows.
+                c.execute(
+                    runs.update()
+                    .where(runs.c.id == identifier)
+                    .values(target_run_id=None, report_id=None)
+                )
             report_filters = []
             if report_id is not None:
                 report_filters.append(phase4_reports.c.id == report_id)
@@ -87,12 +94,6 @@ class EvaluationRepository:
             if report_filters:
                 c.execute(phase4_reports.delete().where(sa.or_(*report_filters)))
             if target_run_id is not None:
-                # Break the parent FK before removing the target run itself.
-                c.execute(
-                    runs.update()
-                    .where(runs.c.id == identifier)
-                    .values(target_run_id=None, report_id=None)
-                )
                 # Evidence tables use RESTRICT foreign keys, so remove children first.
                 c.execute(
                     phase4_assessments.delete().where(phase4_assessments.c.run_id == target_run_id)

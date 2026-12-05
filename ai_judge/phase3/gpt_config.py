@@ -112,6 +112,37 @@ class GptConfigStore:
                 except OSError:
                     pass
 
+    def list(self) -> list[dict]:
+        """Return safe metadata for all valid saved configurations."""
+        if not self.directory.is_dir():
+            return []
+        values = []
+        for path in sorted(self.directory.glob("*.json")):
+            try:
+                identifier = UUID(path.stem)
+                values.append(self.public_view(identifier))
+            except (ValueError, GptError):
+                continue
+        return values
+
+    def ensure_mock_default(self) -> UUID:
+        """Create the local synthetic configuration once, without enabling real calls."""
+        for value in self.list():
+            configuration = value["configuration"]
+            if (
+                configuration["model"] == "GPT_MOCK"
+                and configuration["policy"] == {"judge_version": "僅為MOCK用", "instructions": "無"}
+                and not configuration["enabled"]
+            ):
+                return value["judge_config_id"]
+        return self.create(
+            GptConfigWrite(
+                enabled=False,
+                model="GPT_MOCK",
+                policy={"judge_version": "僅為MOCK用", "instructions": "無"},
+            )
+        )
+
     def get(self, config_id: UUID) -> GptConfigWrite:
         if not isinstance(config_id, UUID):
             raise GptError("invalid_gpt_config_id")

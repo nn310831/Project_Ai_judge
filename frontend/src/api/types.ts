@@ -104,6 +104,7 @@ export interface JudgeView {
   };
   api_key_configured: boolean;
 }
+export type JudgeChoice = JudgeView;
 export interface NumberSchema {
   type?: string;
   title?: string;

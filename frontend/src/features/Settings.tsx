@@ -1,11 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ApiClient } from "../api/client";
 import { useAction } from "../api/useAction";
 import { useQuery } from "../api/useQuery";
 import {
   judges,
-  uuidPattern,
   type Judge,
+  type JudgeChoice,
   type JudgeView,
   type ModelChoice,
 } from "../api/types";
@@ -198,17 +198,15 @@ function ModelCreate() {
 }
 function JudgeSettings({ judge }: { judge: Judge }) {
   const { api, preferences, select } = useSession();
-  const mockDefaults =
-    judge === "gpt"
-      ? { model: "GPT_MOCK", version: "僅為MOCK用", instructions: "無" }
-      : judge === "claude"
-        ? { model: "CLAUDE_MOCK", version: "僅為MOCK用", instructions: "無" }
-        : { model: "", version: "", instructions: "" };
   const [id, setId] = useState(preferences[judge]);
-  const action = useAction();
   const create = useAction();
   const [enabled, setEnabled] = useState(false);
   const [saved, setSaved] = useState("");
+  const choices = useQuery(
+    `${api.sessionId}:${judge}:choices`,
+    (signal) =>
+      api.request<JudgeChoice[]>(`/api/v1/judges/config/${judge}`, { signal }),
+  );
   const state = useQuery(
     `${api.sessionId}:${judge}:${preferences[judge]}`,
     (signal) =>
@@ -219,15 +217,19 @@ function JudgeSettings({ judge }: { judge: Judge }) {
           )
         : Promise.resolve(null),
   );
-  function choose(event: FormEvent) {
-    event.preventDefault();
-    void action.run(async (signal) => {
-      await api.request<JudgeView>(`/api/v1/judges/config/${judge}/${id}`, {
-        signal,
-      });
-      select(judge, id);
-    });
-  }
+  useEffect(() => {
+    if (preferences[judge] || !choices.data || !["gpt", "claude"].includes(judge)) {
+      return;
+    }
+    const mockModel = judge === "gpt" ? "GPT_MOCK" : "CLAUDE_MOCK";
+    const mock = choices.data.find(
+      (choice) => choice.configuration.model === mockModel,
+    );
+    if (mock) {
+      setId(mock.judge_config_id);
+      select(judge, mock.judge_config_id);
+    }
+  }, [choices.data, judge, preferences, select]);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -249,6 +251,7 @@ function JudgeSettings({ judge }: { judge: Judge }) {
       select(judge, value.judge_config_id);
       setId(value.judge_config_id);
       setSaved(value.judge_config_id);
+      choices.refresh();
       form.reset();
       setEnabled(false);
     });
@@ -262,22 +265,39 @@ function JudgeSettings({ judge }: { judge: Judge }) {
             ? "Claude"
             : "Gemini（分歧裁決）"}
       </h3>
-      <form onSubmit={choose} className="form-stack">
-        <Field label={`${judge} 設定 ID`}>
-          <input
-            value={id}
-            onChange={(e) => setId(e.target.value.trim())}
-            required
-            pattern={uuidPattern}
-            placeholder="UUID"
-            spellCheck={false}
-          />
-        </Field>
-        <Button type="submit" disabled={action.busy}>
-          驗證並選取
-        </Button>
-      </form>
-      {action.error != null && <ErrorState error={action.error} />}
+      <Field
+        label={`${judge} 設定`}
+        hint="從目前已建立的設定中選取；選取結果會保存於此瀏覽器。"
+      >
+        <select
+          value={id}
+          required
+          disabled={choices.loading || !choices.data?.length}
+          onChange={(event) => {
+            const value = event.target.value;
+            setId(value);
+            select(judge, value);
+          }}
+        >
+          <option value="">請選擇設定</option>
+          {choices.data?.map((choice) => (
+            <option key={choice.judge_config_id} value={choice.judge_config_id}>
+              {choice.configuration.model} · {choice.configuration.policy.judge_version}
+              {choice.configuration.enabled
+                ? " · 已啟用"
+                : choice.configuration.model.endsWith("_MOCK")
+                  ? " · mock"
+                  : " · 未啟用"}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {choices.error != null && (
+        <ErrorState error={choices.error} retry={choices.refresh} />
+      )}
+      {!choices.loading && choices.data?.length === 0 && (
+        <p className="hint">目前尚無已建立設定，請先在下方建立。</p>
+      )}
       {state.error != null && (
         <ErrorState error={state.error} retry={state.refresh} />
       )}
@@ -296,29 +316,13 @@ function JudgeSettings({ judge }: { judge: Judge }) {
         <summary>建立 {judge} 設定</summary>
         <form onSubmit={submit} className="form-stack">
           <Field label={`${judge} 模型名稱`}>
-            <input
-              name="model"
-              required
-              maxLength={200}
-              defaultValue={mockDefaults.model}
-            />
+            <input name="model" required maxLength={200} />
           </Field>
           <Field label="評判規範版本">
-            <input
-              name="version"
-              required
-              maxLength={200}
-              defaultValue={mockDefaults.version}
-            />
+            <input name="version" required maxLength={200} />
           </Field>
           <Field label="評判規範">
-            <textarea
-              name="instructions"
-              required
-              maxLength={64000}
-              rows={4}
-              defaultValue={mockDefaults.instructions}
-            />
+            <textarea name="instructions" required maxLength={64000} rows={4} />
           </Field>
           <label className="check">
             <input

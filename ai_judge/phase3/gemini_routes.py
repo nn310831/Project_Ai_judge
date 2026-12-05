@@ -55,6 +55,11 @@ def create_gemini_config(body: GeminiConfigWrite, request: Request):
     return store.public_view(store.create(body))
 
 
+@router.get("/gemini", response_model=list[GeminiConfigView])
+def list_gemini_configs(request: Request):
+    return request.app.state.gemini_store.list()
+
+
 @router.get("/gemini/{judge_config_id}", response_model=GeminiConfigView)
 def get_gemini_config(judge_config_id: UUID, request: Request):
     return request.app.state.gemini_store.public_view(judge_config_id)

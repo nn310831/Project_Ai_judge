@@ -112,6 +112,19 @@ class GeminiConfigStore:
                 except OSError:
                     pass
 
+    def list(self) -> list[dict]:
+        """Return safe metadata for all valid saved configurations."""
+        if not self.directory.is_dir():
+            return []
+        values = []
+        for path in sorted(self.directory.glob("*.json")):
+            try:
+                identifier = UUID(path.stem)
+                values.append(self.public_view(identifier))
+            except (ValueError, GeminiError):
+                continue
+        return values
+
     def get(self, config_id: UUID) -> GeminiConfigWrite:
         if not isinstance(config_id, UUID):
             raise GeminiError("invalid_gemini_config_id")

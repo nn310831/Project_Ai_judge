@@ -55,6 +55,11 @@ def create_gpt_config(body: GptConfigWrite, request: Request):
     return store.public_view(store.create(body))
 
 
+@router.get("/gpt", response_model=list[GptConfigView])
+def list_gpt_configs(request: Request):
+    return request.app.state.gpt_store.list()
+
+
 @router.get("/gpt/{judge_config_id}", response_model=GptConfigView)
 def get_gpt_config(judge_config_id: UUID, request: Request):
     return request.app.state.gpt_store.public_view(judge_config_id)

@@ -55,6 +55,11 @@ def create_claude_config(body: ClaudeConfigWrite, request: Request):
     return store.public_view(store.create(body))
 
 
+@router.get("/claude", response_model=list[ClaudeConfigView])
+def list_claude_configs(request: Request):
+    return request.app.state.claude_store.list()
+
+
 @router.get("/claude/{judge_config_id}", response_model=ClaudeConfigView)
 def get_claude_config(judge_config_id: UUID, request: Request):
     return request.app.state.claude_store.public_view(judge_config_id)

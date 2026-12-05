@@ -164,6 +164,10 @@ def create_desktop_app(runtime):
             backend = create_app()
             try:
                 await stack.enter_async_context(backend.router.lifespan_context(backend))
+                # Keep synthetic Path A identities available for local verification.
+                # They remain disabled and still require the per-run mock opt-in.
+                backend.state.gpt_store.ensure_mock_default()
+                backend.state.claude_store.ensure_mock_default()
                 runtime.backend = backend
                 runtime.backend_error = None
             except Exception:

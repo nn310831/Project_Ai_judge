@@ -418,6 +418,8 @@ Authorization: Bearer <AI_JUDGE_TARGET_API_TOKEN>
 | GET | `/api/v1/target-models/test/ollama/{run_id}/cases` | 分頁查詢案例回覆 |
 | GET | `/api/v1/target-models/test/ollama/{run_id}/cases/{case_id}/rounds` | 分頁查詢輪次證據 |
 
+桌面設定頁的 Load 管理共用同一組選取方格；active／released 都能勾選，並提供「釋放全選」與「刪除全選」。批次操作只會對符合該操作狀態的選取項目送出請求。
+
 模型設定範例：
 
 ```json

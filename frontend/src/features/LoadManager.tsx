@@ -35,7 +35,14 @@ export function LoadManager({
         : Promise.resolve([] as LoadChoice[]),
   );
   const records = state.data ?? [];
+  const active = records.filter((record) => record.status === "active");
   const released = records.filter((record) => record.status === "released");
+  const selectedActive = selected.filter((id) =>
+    active.some((record) => record.load_id === id),
+  );
+  const selectedReleased = selected.filter((id) =>
+    released.some((record) => record.load_id === id),
+  );
 
   function requestAction(ids: string[], nextAction: "release" | "delete") {
     setPending({ ids, action: nextAction });
@@ -101,16 +108,26 @@ export function LoadManager({
       {records.length > 0 && (
         <>
           <div className="actions judge-management-actions">
+            <Button onClick={() => setSelected(active.map((record) => record.load_id))}>
+              釋放全選
+            </Button>
             <Button onClick={() => setSelected(released.map((record) => record.load_id))}>
-              全選可刪除
+              刪除全選
             </Button>
             <Button onClick={() => setSelected([])}>清除選取</Button>
             <Button
               variant="primary"
-              disabled={!selected.length || action.busy}
-              onClick={() => requestAction(selected, "delete")}
+              disabled={!selectedActive.length || action.busy}
+              onClick={() => requestAction(selectedActive, "release")}
             >
-              永久刪除選取（{selected.length}）
+              釋放選取（{selectedActive.length}）
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!selectedReleased.length || action.busy}
+              onClick={() => requestAction(selectedReleased, "delete")}
+            >
+              永久刪除選取（{selectedReleased.length}）
             </Button>
           </div>
           <div className="table-scroll">
@@ -128,14 +145,12 @@ export function LoadManager({
               </thead>
               <tbody>
                 {records.map((record) => {
-                  const canDelete = record.status === "released";
                   return (
                     <tr key={record.load_id}>
                       <td>
                         <input
                           type="checkbox"
                           checked={selected.includes(record.load_id)}
-                          disabled={!canDelete}
                           aria-label={`選取 load ${record.load_id}`}
                           onChange={(event) =>
                             setSelected((values) =>

@@ -989,7 +989,7 @@ function JudgeConfigEditor({
           <Field label="Anthropic API 版本">
             <input
               value={form.apiVersion}
-              pattern="\\d{4}-\\d{2}-\\d{2}"
+              pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}"
               required
               onChange={(event) => setValue("apiVersion", event.target.value)}
             />

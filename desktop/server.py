@@ -230,7 +230,8 @@ def create_desktop_app(runtime):
                 old = DesktopSettings()
             if not isinstance(raw, dict):
                 raise ValueError
-            # GUI changes only public deployment fields; synthetic switches are file-only.
+            # Mock gates are local-only deployment switches. The evaluation request
+            # still has to opt in separately, so saving a gate never runs a mock job.
             allowed = {
                 "database_url",
                 "allowed_base_urls",
@@ -241,6 +242,9 @@ def create_desktop_app(runtime):
                 "hardware_profile",
                 "cuda_device_index",
                 "max_input_tokens",
+                "target_mock_enabled",
+                "judge_mock_enabled",
+                "path_b_mock_enabled",
             }
             if set(raw) - allowed:
                 raise ValueError

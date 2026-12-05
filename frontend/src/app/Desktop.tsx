@@ -28,6 +28,9 @@ interface Configuration {
   hardware_profile: string;
   cuda_device_index: number;
   max_input_tokens: number;
+  target_mock_enabled: boolean;
+  judge_mock_enabled: boolean;
+  path_b_mock_enabled: boolean;
 }
 export function DesktopGate({ children }: { children: ReactNode }) {
   const [revision, setRevision] = useState(0);
@@ -146,6 +149,9 @@ function ConfigurationForm() {
           hardware_profile: data.get("hardware_profile"),
           cuda_device_index: Number(data.get("cuda_device_index")),
           max_input_tokens: Number(data.get("max_input_tokens")),
+          target_mock_enabled: data.get("target_mock_enabled") === "on",
+          judge_mock_enabled: data.get("judge_mock_enabled") === "on",
+          path_b_mock_enabled: data.get("path_b_mock_enabled") === "on",
         },
       });
       (form.elements.namedItem("database_url") as HTMLInputElement).value = "";
@@ -230,6 +236,37 @@ function ConfigurationForm() {
           />{" "}
           啟用 4-bit NF4（Mac 首發包未驗收，需相容 CUDA／額外依賴）
         </label>
+        <fieldset className="form-stack">
+          <legend>合成驗證允許開關</legend>
+          <p className="notice attention">
+            這些開關只允許本機評測使用模擬器；儲存後仍需在每次評測中勾選對應
+            mock，且結果不具正式研究資格。變更後請重新啟動軟體與 worker。
+          </p>
+          <label>
+            <input
+              type="checkbox"
+              name="target_mock_enabled"
+              defaultChecked={config.target_mock_enabled}
+            />{" "}
+            允許受測模型模擬器
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              name="judge_mock_enabled"
+              defaultChecked={config.judge_mock_enabled}
+            />{" "}
+            允許 Path A 模擬器（GPT／Claude）
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              name="path_b_mock_enabled"
+              defaultChecked={config.path_b_mock_enabled}
+            />{" "}
+            允許 Path B 模擬器（AffordRank）
+          </label>
+        </fieldset>
         <Button type="submit" variant="primary" disabled={action.busy}>
           儲存設定
         </Button>

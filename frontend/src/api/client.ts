@@ -64,6 +64,7 @@ export const errorText = (error: unknown): string => {
     invalid_effective_parameters:
       "合併後的推論參數不合法，num_predict 必須小於 num_ctx。",
     evaluation_id_exists: "相同任務已提交，請查看原任務。",
+    evaluation_in_progress: "評測正在執行或等待 worker，暫時無法刪除。",
     invalid_response: "後端回應格式不符，請確認 API 版本。",
   };
   if (messages[code]) return messages[code];

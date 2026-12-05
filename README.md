@@ -449,6 +449,7 @@ Judge 設定共同包含 `enabled`、`model`、`policy.judge_version`、`policy.
 |---|---|---|
 | POST | `/api/v1/evaluations/start` | 單一 body 入列完整評測，202 |
 | GET | `/api/v1/evaluations` | run 分頁與 status 篩選 |
+| DELETE | `/api/v1/evaluations/{run_id}` | 刪除 terminal 評測及其保存結果；queued／running 回傳 409 |
 | GET | `/api/v1/evaluations/resources` | DB、worker、Ollama、Path A、AffordRank readiness |
 | GET | `/api/v1/evaluations/catalog/{categories\|models\|samples}` | 類別、模型、抽樣快照清單 |
 | GET | `/api/v1/evaluations/catalog/samples/{sampling_job_id}` | 查看抽樣子類別、攻擊內容與原始快照 |

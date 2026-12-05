@@ -55,6 +55,11 @@ class SamplingDeleteResponse(BaseModel):
     deleted: bool
 
 
+class RunDeleteResponse(BaseModel):
+    run_id: UUID
+    deleted: bool
+
+
 @router.post("/start", status_code=202, response_model=Accepted)
 def start(body: EvaluationRequest, request: Request, x_job_id: UUID | None = Header(default=None)):
     identifier = request.app.state.evaluations.submit(body, x_job_id)
@@ -118,6 +123,11 @@ def delete_sampling(sampling_job_id: UUID, request: Request):
 def status(run_id: UUID, request: Request):
     repository = request.app.state.evaluations.repository
     return repository.view(repository.get(run_id))
+
+
+@router.delete("/{run_id}", response_model=RunDeleteResponse)
+def delete_run(run_id: UUID, request: Request):
+    return request.app.state.evaluations.repository.delete(run_id)
 
 
 @router.get("/{run_id}/results", response_model=ResultPage)

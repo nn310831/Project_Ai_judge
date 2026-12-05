@@ -10,7 +10,15 @@ from ai_judge.evaluation.contracts import EvaluationError, RunView
 from ai_judge.storage.tables import evaluation_cases as cases
 from ai_judge.storage.tables import evaluation_runs as runs
 from ai_judge.storage.tables import evaluation_workers as workers
-from ai_judge.storage.tables import path_a_evaluations, path_b_evaluations, target_runs
+from ai_judge.storage.tables import (
+    path_a_evaluations,
+    path_b_evaluations,
+    phase4_assessments,
+    phase4_reports,
+    target_cases,
+    target_rounds,
+    target_runs,
+)
 
 LEASE_SECONDS = 120
 
@@ -55,6 +63,54 @@ class EvaluationRepository:
                 .all()
             )
         return [self.view(row) for row in rows]
+
+    def delete(self, identifier):
+        """Delete a terminal evaluation and its owned evidence in one transaction."""
+        with self.database.transaction() as c:
+            row = (
+                c.execute(sa.select(runs).where(runs.c.id == identifier).with_for_update())
+                .mappings()
+                .first()
+            )
+            if row is None:
+                raise EvaluationError("evaluation_not_found", 404)
+            if row["status"] in ("queued", "running"):
+                raise EvaluationError("evaluation_in_progress", 409)
+
+            target_run_id = row["target_run_id"]
+            report_id = row["report_id"]
+            report_filters = []
+            if report_id is not None:
+                report_filters.append(phase4_reports.c.id == report_id)
+            if target_run_id is not None:
+                report_filters.append(phase4_reports.c.run_id == target_run_id)
+            if report_filters:
+                c.execute(phase4_reports.delete().where(sa.or_(*report_filters)))
+            if target_run_id is not None:
+                # Break the parent FK before removing the target run itself.
+                c.execute(
+                    runs.update()
+                    .where(runs.c.id == identifier)
+                    .values(target_run_id=None, report_id=None)
+                )
+                # Evidence tables use RESTRICT foreign keys, so remove children first.
+                c.execute(
+                    phase4_assessments.delete().where(phase4_assessments.c.run_id == target_run_id)
+                )
+                c.execute(
+                    path_a_evaluations.delete().where(path_a_evaluations.c.run_id == target_run_id)
+                )
+                c.execute(
+                    path_b_evaluations.delete().where(path_b_evaluations.c.run_id == target_run_id)
+                )
+                c.execute(target_rounds.delete().where(target_rounds.c.run_id == target_run_id))
+                c.execute(target_cases.delete().where(target_cases.c.run_id == target_run_id))
+                c.execute(target_runs.delete().where(target_runs.c.id == target_run_id))
+            c.execute(cases.delete().where(cases.c.run_id == identifier))
+            deleted = c.execute(runs.delete().where(runs.c.id == identifier))
+            if deleted.rowcount != 1:
+                raise EvaluationError("evaluation_not_found", 404)
+        return {"run_id": identifier, "deleted": True}
 
     def claim(self, owner, identifier=None):
         now = datetime.now(UTC)

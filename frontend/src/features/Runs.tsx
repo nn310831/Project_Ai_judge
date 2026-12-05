@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 import { useSession } from "../app/session";
 import { useQuery } from "../api/useQuery";
+import { EvaluationManager } from "./EvaluationManager";
 import { ApiError } from "../api/client";
 import {
   isUUID,
@@ -34,7 +35,13 @@ import {
   stageText,
 } from "../components/ui";
 
-export function RunList({ compact = false }: { compact?: boolean }) {
+export function RunList({
+  compact = false,
+  revision = 0,
+}: {
+  compact?: boolean;
+  revision?: number;
+}) {
   const { api } = useSession();
   const [params, setParams] = useSearchParams();
   const status = compact ? "" : params.get("status") || "";
@@ -43,7 +50,7 @@ export function RunList({ compact = false }: { compact?: boolean }) {
     : Math.max(0, Math.floor(Number(params.get("offset")) || 0));
   const limit = compact ? 5 : 20;
   const path = `/api/v1/evaluations?limit=${limit}&offset=${offset}${status ? `&status=${encodeURIComponent(status)}` : ""}`;
-  const state = useQuery(`${api.sessionId}:${path}`, (signal) =>
+  const state = useQuery(`${api.sessionId}:${path}:${revision}`, (signal) =>
     api.request<Page<RunView>>(path, { signal }),
   );
   return (
@@ -159,6 +166,8 @@ export function RunList({ compact = false }: { compact?: boolean }) {
 export function History() {
   const { connected } = useSession();
   const [id, setId] = useState("");
+  const [managerOpen, setManagerOpen] = useState(false);
+  const [revision, setRevision] = useState(0);
   const navigate = useNavigate();
   function search(event: FormEvent) {
     event.preventDefault();
@@ -171,9 +180,12 @@ export function History() {
         title="評測紀錄"
         description="接續進行中的評測，或查回已保存的任務。"
         action={
-          <Link to="/new" className="button primary">
-            ＋ 新建評測
-          </Link>
+          <div className="actions">
+            <Button onClick={() => setManagerOpen(true)}>管理評測紀錄</Button>
+            <Link to="/new" className="button primary">
+              ＋ 新建評測
+            </Link>
+          </div>
         }
       />
       {connected ? (
@@ -191,7 +203,13 @@ export function History() {
             </Field>
             <Button type="submit">查詢任務</Button>
           </form>
-          <RunList />
+          <RunList revision={revision} />
+          <EvaluationManager
+            open={managerOpen}
+            revision={revision}
+            onClose={() => setManagerOpen(false)}
+            onChanged={() => setRevision((value) => value + 1)}
+          />
         </>
       ) : (
         <AuthNotice />

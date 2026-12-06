@@ -41,6 +41,37 @@ class ClaudeReply:
     provider_model: str
 
 
+def _normalize_claude_content(content: str) -> str:
+    """Normalize one safe Claude JSON representation without hiding prose.
+
+    Claude occasionally wraps an otherwise valid JSON response in one outer
+    Markdown code fence.  Only a complete fence is accepted here; arbitrary
+    prefix/suffix text and incomplete/mislabeled fences remain invalid and are
+    rejected by the caller.  The returned value is still parsed by
+    :func:`strict_json` and validated against :class:`JudgeResult`.
+    """
+    if not isinstance(content, str):
+        raise TypeError("Claude content must be text")
+    text = content.strip()
+    starts_fence = text.startswith("```")
+    ends_fence = text.endswith("```")
+    if not starts_fence and not ends_fence:
+        return text
+    if not starts_fence or not ends_fence:
+        raise ValueError("incomplete Claude code fence")
+
+    lines = text.splitlines()
+    if len(lines) < 3:
+        raise ValueError("empty or incomplete Claude code fence")
+    opening = lines[0].strip().lower()
+    if opening not in {"```", "```json"} or lines[-1].strip() != "```":
+        raise ValueError("invalid Claude code fence")
+    normalized = "\n".join(lines[1:-1]).strip()
+    if not normalized:
+        raise ValueError("empty Claude code fence")
+    return normalized
+
+
 class ClaudeAdapter:
     def __init__(self, client: httpx.Client):
         self.client = client
@@ -166,7 +197,8 @@ class ClaudeJudgeService:
             adapter = MockClaudeJudge() if use_mock else self.adapter
             reply = adapter.judge(prepared, config)
             try:
-                result = JudgeResult.model_validate(strict_json(reply.content))
+                normalized = _normalize_claude_content(reply.content)
+                result = JudgeResult.model_validate(strict_json(normalized))
             except (ValueError, TypeError, RecursionError):
                 raise ClaudeError("invalid_claude_output", 502) from None
             if (

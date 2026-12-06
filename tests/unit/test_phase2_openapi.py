@@ -11,7 +11,7 @@ def test_target_routes_document_auth_success_and_errors(database):
         for path, methods in schema["paths"].items()
         if path.startswith("/api/v1/target-models/")
     }
-    assert len(paths) == 7
+    assert len(paths) == 9
     for methods in paths.values():
         for operation in methods.values():
             assert operation["security"] == [{"HTTPBearer": []}]

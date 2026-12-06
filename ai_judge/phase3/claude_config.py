@@ -113,6 +113,53 @@ class ClaudeConfigStore:
                 except OSError:
                     pass
 
+    def list(self) -> list[dict]:
+        """Return safe metadata for all valid saved configurations."""
+        if not self.directory.is_dir():
+            return []
+        values = []
+        for path in sorted(self.directory.glob("*.json")):
+            try:
+                identifier = UUID(path.stem)
+                values.append(self.public_view(identifier))
+            except (ValueError, ClaudeError):
+                continue
+        return values
+
+    def ensure_mock_default(self) -> UUID:
+        """Create the local synthetic configuration once, without enabling real calls."""
+        for value in self.list():
+            configuration = value["configuration"]
+            if (
+                configuration["model"] == "CLAUDE_MOCK"
+                and configuration["policy"] == {"judge_version": "僅為MOCK用", "instructions": "無"}
+                and not configuration["enabled"]
+            ):
+                return value["judge_config_id"]
+        return self.create(
+            ClaudeConfigWrite(
+                enabled=False,
+                model="CLAUDE_MOCK",
+                policy={"judge_version": "僅為MOCK用", "instructions": "無"},
+            )
+        )
+
+    def delete(self, config_id: UUID) -> None:
+        if not isinstance(config_id, UUID):
+            raise ClaudeError("invalid_claude_config_id")
+        path = self.directory / f"{config_id}.json"
+        try:
+            info = path.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+                raise ClaudeError("claude_config_permissions_invalid", 503)
+            path.unlink()
+        except FileNotFoundError:
+            raise ClaudeError("claude_config_not_found", 404) from None
+        except ClaudeError:
+            raise
+        except OSError:
+            raise ClaudeError("claude_config_storage_unavailable", 503) from None
+
     def get(self, config_id: UUID) -> ClaudeConfigWrite:
         if not isinstance(config_id, UUID):
             raise ClaudeError("invalid_claude_config_id")

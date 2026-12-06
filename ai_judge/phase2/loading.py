@@ -61,6 +61,57 @@ class LoadingService:
             raise TargetError("invalid_sampling_snapshot") from None
         return self.load_snapshot(request.model_config_id, snapshot, request.sampling_job_id)
 
+    def list_loads(self) -> list[dict]:
+        with self.database.transaction() as connection:
+            rows = TargetRepository(connection).list_loads()
+        output = []
+        for row in rows:
+            payload = row["payload"] if isinstance(row["payload"], dict) else {}
+            snapshot = payload.get("snapshot") if isinstance(payload.get("snapshot"), dict) else {}
+            samples = snapshot.get("samples", []) if isinstance(snapshot, dict) else []
+            configuration = payload.get("configuration", {})
+            output.append(
+                {
+                    "load_id": row["id"],
+                    "model_config_id": row["model_config_id"],
+                    "configuration": configuration,
+                    "sampling_job_id": payload.get("sampling_job_id"),
+                    "case_count": len(samples),
+                    "status": row["status"],
+                    "created_at": row["created_at"],
+                    "released_at": row["released_at"],
+                }
+            )
+        return output
+
+    def release(self, load_id: UUID) -> dict:
+        with self.database.transaction() as connection:
+            repository = TargetRepository(connection)
+            row = repository.get_load(load_id, for_update=True)
+            if row is None:
+                raise TargetError("load_not_found", 404)
+            if row["status"] == "released":
+                return {"load_id": load_id, "status": "released", "released": True}
+            if repository.has_active_use(load_id, row["model_config_id"]):
+                raise TargetError("load_in_use", 409)
+            if not repository.release_load(load_id):
+                raise TargetError("load_not_found", 404)
+        return {"load_id": load_id, "status": "released", "released": True}
+
+    def delete(self, load_id: UUID) -> dict:
+        with self.database.transaction() as connection:
+            repository = TargetRepository(connection)
+            row = repository.get_load(load_id, for_update=True)
+            if row is None:
+                raise TargetError("load_not_found", 404)
+            if row["status"] != "released":
+                raise TargetError("load_not_released", 409)
+            if repository.has_target_runs(load_id):
+                raise TargetError("load_history_in_use", 409)
+            if not repository.delete_load(load_id):
+                raise TargetError("load_not_found", 404)
+        return {"load_id": load_id, "deleted": True}
+
     def load_snapshot(
         self, model_config_id: UUID, snapshot: SamplingSnapshot, sampling_job_id: UUID | None = None
     ) -> UUID:
@@ -91,4 +142,6 @@ class LoadingService:
             row = TargetRepository(connection).get_load(load_id)
         if row is None:
             raise TargetError("load_not_found", 404)
+        if row["status"] != "active":
+            raise TargetError("load_released", 409)
         return LoadedTarget.model_validate(row["payload"])

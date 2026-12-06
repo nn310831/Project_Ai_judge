@@ -270,6 +270,8 @@ Mock 只用來驗證資料流、worker、交易、API 與畫面；結果會保�
 
 B1 匯入與 K-DPP 抽樣不呼叫外部模型：
 
+桌面 App 或開發前端的「設定與環境」頁提供「匯入攻擊資料」：選擇 UTF-8 `.jsonl`／`.ndjson` 檔即可匯入目前連線的資料庫，顯示匯入筆數、任務 ID，以及格式錯誤的行號和欄位。桌面版由本機 session 呼叫內建 API，不需另開 8000 埠。
+
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/attacks/import \
   -H 'Content-Type: application/x-ndjson' \

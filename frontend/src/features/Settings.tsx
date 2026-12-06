@@ -15,6 +15,7 @@ import {
 import { useSession } from "../app/session";
 import { ResourcesPanel } from "../components/ResourcesPanel";
 import { ModelSelect } from "../components/ModelSelect";
+import { AttackImport } from "./AttackImport";
 import { LoadManager } from "./LoadManager";
 import {
   Badge,
@@ -116,6 +117,7 @@ export function Settings() {
       {connected && (
         <>
           <ResourcesPanel detailed />
+          <AttackImport />
           <section className="panel">
             <div className="section-heading">
               <div>

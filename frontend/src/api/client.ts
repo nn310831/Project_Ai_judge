@@ -3,6 +3,7 @@ export class ApiError extends Error {
   constructor(
     public code: string,
     public status = 0,
+    public details: unknown[] = [],
   ) {
     super(code);
   }
@@ -71,6 +72,11 @@ export const errorText = (error: unknown): string => {
     evaluation_id_exists: "相同任務已提交，請查看原任務。",
     evaluation_in_progress: "評測正在執行或等待 worker，暫時無法刪除。",
     invalid_response: "後端回應格式不符，請確認 API 版本。",
+    invalid_records: "攻擊資料格式不符；請查看下方的行號與欄位。",
+    invalid_record_count: "檔案沒有資料，或筆數超過後端匯入上限。",
+    invalid_utf8: "檔案不是 UTF-8 編碼，請轉換後重新匯入。",
+    body_too_large: "檔案超過後端允許的大小。",
+    unsupported_media_type: "匯入檔案類型不符，請使用 JSONL。",
   };
   if (messages[code]) return messages[code];
   if (/^(gpt|claude|gemini)_not_configured$/.test(code))
@@ -90,6 +96,9 @@ export class ApiClient {
     options: {
       method?: string;
       body?: unknown;
+      rawBody?: BodyInit;
+      contentType?: string;
+      timeoutMs?: number;
       signal?: AbortSignal;
       id?: string;
       public?: boolean;
@@ -98,7 +107,10 @@ export class ApiClient {
     if (!options.public && !this.token && !this.desktop)
       throw new ApiError("missing_token");
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort("timeout"), 15000);
+    const timeout = setTimeout(
+      () => controller.abort("timeout"),
+      options.timeoutMs ?? 15000,
+    );
     const abort = () => controller.abort("cancelled");
     if (options.signal?.aborted) abort();
     options.signal?.addEventListener("abort", abort, { once: true });
@@ -115,10 +127,19 @@ export class ApiClient {
             : options.public
               ? {}
               : { Authorization: `Bearer ${this.token}` }),
-          ...(options.body ? { "Content-Type": "application/json" } : {}),
+          ...(options.rawBody !== undefined
+            ? { "Content-Type": options.contentType || "application/octet-stream" }
+            : options.body
+              ? { "Content-Type": "application/json" }
+              : {}),
           ...(options.id ? { "X-Job-ID": options.id } : {}),
         },
-        body: options.body ? JSON.stringify(options.body) : undefined,
+        body:
+          options.rawBody !== undefined
+            ? options.rawBody
+            : options.body
+              ? JSON.stringify(options.body)
+              : undefined,
       });
       let data: unknown;
       try {
@@ -135,6 +156,12 @@ export class ApiClient {
             ? data.error
             : `http_${response.status}`,
           response.status,
+          data !== null &&
+            typeof data === "object" &&
+            "details" in data &&
+            Array.isArray(data.details)
+            ? data.details
+            : [],
         );
       return data as T;
     } catch (error) {

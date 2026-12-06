@@ -39,6 +39,7 @@ export function AttackImport() {
   const action = useAction();
   const [result, setResult] = useState<ImportResult | null>(null);
   const [jobId, setJobId] = useState("");
+  const [selectionError, setSelectionError] = useState("");
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,6 +48,11 @@ export function AttackImport() {
     ) as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
+    if (!/\.(jsonl|ndjson)$/i.test(file.name)) {
+      setSelectionError("請選擇副檔名為 .jsonl 或 .ndjson 的檔案。");
+      return;
+    }
+    setSelectionError("");
     const identifier = crypto.randomUUID();
     setResult(null);
     setJobId(identifier);
@@ -76,11 +82,12 @@ export function AttackImport() {
           <input
             name="attack_file"
             type="file"
-            accept=".jsonl,.ndjson,application/x-ndjson"
             required
             disabled={action.busy}
+            onChange={() => setSelectionError("")}
           />
         </Field>
+        {selectionError && <p role="alert">{selectionError}</p>}
         <Button type="submit" variant="primary" disabled={action.busy}>
           {action.busy ? "匯入中…" : "匯入攻擊資料"}
         </Button>

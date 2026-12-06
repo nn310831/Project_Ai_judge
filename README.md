@@ -503,6 +503,8 @@ python -m pytest -q
 
 PostgreSQL 整合測試：
 
+CI 的 PostgreSQL 17 測試會在每個整合測試前執行 Alembic `check`；新增 migration 索引時，必須同步更新 `ai_judge/storage/tables.py` 的 metadata，否則整合測試會在 fixture 建立階段失敗。
+
 ```bash
 docker compose -p ai-judge-test -f compose.test.yaml up -d --wait
 AI_JUDGE_TEST_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:55432/ai_judge_test python -m pytest -q

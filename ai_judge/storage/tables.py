@@ -84,6 +84,7 @@ target_loads = sa.Table(
         "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
     ),
     sa.CheckConstraint("status IN ('active','released')", name="ck_target_loads_status"),
+    sa.Index("ix_target_loads_status", "status"),
 )
 
 target_configs = sa.Table(

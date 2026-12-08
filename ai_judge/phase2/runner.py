@@ -184,6 +184,6 @@ class TargetRunner:
                     error=error,
                 )
             if status == "succeeded":
-                context.complete(query, normalized.output.model_dump_json())
+                context.complete(query, normalized.output.final_response)
         with self.database.transaction() as connection:
             RunRepository(connection).finish_case(run_id, owner, sample.id, case_error)

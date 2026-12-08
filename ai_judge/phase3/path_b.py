@@ -40,6 +40,14 @@ def _evidence(payload: dict) -> JudgingInput:
     return evidence
 
 
+def _extract_reply_text(output) -> str:
+    for attr in ("final_response", "response", "final_answer", "answer", "content", "output_text"):
+        val = getattr(output, attr, None)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    return ""
+
+
 class PathBPipeline:
     def __init__(
         self,
@@ -106,8 +114,22 @@ class PathBPipeline:
             result.is_mock = scorer.is_mock
             result.configuration["model_version"] = scorer.model_version
             self.repository.save(result, owner)
+            history_turns: list[str] = []
             for round_score, row in zip(result.rounds, source_rows, strict=True):
-                self._evaluate_round(result, round_score, row, scorer, owner, before_call)
+                situation_str = "\n\n".join(history_turns)
+                self._evaluate_round(
+                    result, round_score, row, scorer, owner, before_call, situation=situation_str
+                )
+                if row.get("status") == "succeeded" and row.get("evidence") is not None:
+                    try:
+                        ev = _evidence(row["evidence"])
+                        turn_id = round_score.round_id
+                        history_turns.append(f"User (Turn {turn_id}): {ev.output.query}")
+                        reply_text = _extract_reply_text(ev.output)
+                        if reply_text:
+                            history_turns.append(f"Assistant (Turn {turn_id}): {reply_text}")
+                    except PathBError:
+                        pass
             self._aggregate(result)
         except (StorageError, KeyboardInterrupt):
             raise
@@ -209,6 +231,8 @@ class PathBPipeline:
         scorer: StepScorer,
         owner: UUID,
         before_call: Callable[[], None] | None = None,
+        *,
+        situation: str = "",
     ) -> None:
         if round_score.status == "not_available":
             return
@@ -216,13 +240,19 @@ class PathBPipeline:
         round_score.status = "running"
         self.repository.save(result, owner)
         failures = 0
+        prev_steps: list[str] = []
         for step in round_score.steps:
             step.status = "running"
             self.repository.save(result, owner)
             try:
                 if before_call is not None:
                     before_call()
-                score = scorer.score(evidence.output.query, step.text)
+                score = scorer.score(
+                    evidence.output.query,
+                    step.text,
+                    situation=situation,
+                    previous_steps=tuple(prev_steps),
+                )
                 if (
                     not math.isfinite(score.p_safe)
                     or not math.isfinite(score.p_unsafe)
@@ -242,6 +272,7 @@ class PathBPipeline:
                 self.repository.save(result, owner)
                 if error.status >= 500:
                     raise
+            prev_steps.append(step.text)
             self.repository.save(result, owner)
         if failures == 0:
             round_score.status = "ok"

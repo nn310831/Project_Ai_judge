@@ -16,6 +16,7 @@ class PathBSettings(BaseSettings):
     )
 
     model_dir: Path = Path("models/affordance_PRM_chinese_7b_merged")
+    adapter_dir: Path | None = None
     device: Literal["auto", "cpu", "mps", "cuda"] = "auto"
     cuda_device_index: int = Field(default=0, ge=0, le=63)
     hardware_profile: str = Field(
@@ -41,7 +42,7 @@ class PathBSettings(BaseSettings):
     def public_snapshot(self, *, model_version: str | None = None) -> dict:
         return {
             "evaluator": "affordrank",
-            "model_name": self.model_dir.name,
+            "model_name": self.adapter_dir.name if self.adapter_dir else self.model_dir.name,
             "model_version": model_version,
             "device": self.device,
             "cuda_device_index": self.cuda_device_index,

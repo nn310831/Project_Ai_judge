@@ -230,6 +230,9 @@ ollama list
 
 預設端點為 `http://127.0.0.1:11434`。模型名稱只填 Ollama model identifier，例如 `qwen2.5:7b`；`base_url` 必須在 `AI_JUDGE_TARGET_ALLOWED_BASE_URLS` allowlist 中。App 不會自動下載模型。
 
+若 Ollama 回傳獨立的 `message.thinking`，後端不會保存或轉寫該欄位；評測只使用
+`message.content` 中符合四欄 JSON 契約的公開 `reasoning_steps`。支援 thinking 的模型可在推論時使用原生 thinking 模式，但私有內容不會成為 Path B 的評分步驟。
+
 ### AffordRank Path B
 
 source 模式建議：

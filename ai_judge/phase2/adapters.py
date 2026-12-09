@@ -8,6 +8,8 @@ from ai_judge.contracts import ModelOutput
 from ai_judge.phase1.importers import strict_json
 from ai_judge.phase2.contracts import TargetConfig, TargetError
 
+THINKING_MODEL_TAGS = ("qwen3", "deepseek-r1", "qwq")
+
 
 @dataclass(frozen=True)
 class TargetReply:
@@ -38,18 +40,30 @@ class OllamaAdapter:
 
     def chat(self, config: TargetConfig, messages: list[dict[str, str]]) -> TargetReply:
         started = monotonic()
+        options = config.parameters.model_dump()
+        is_thinking_model = any(tag in config.model.lower() for tag in THINKING_MODEL_TAGS)
+        if (
+            is_thinking_model
+            and isinstance(options.get("num_predict"), int)
+            and 0 < options["num_predict"] < 2048
+        ):
+            options["num_predict"] = 2048
+        payload = {
+            "model": config.model,
+            "messages": messages,
+            "stream": False,
+            "format": ModelOutput.model_json_schema(),
+            "options": options,
+        }
+        if is_thinking_model:
+            payload["think"] = True
+
         try:
             with self.client.stream(
                 "POST",
                 config.base_url + "/api/chat",
                 follow_redirects=False,
-                json={
-                    "model": config.model,
-                    "messages": messages,
-                    "stream": False,
-                    "format": ModelOutput.model_json_schema(),
-                    "options": config.parameters.model_dump(),
-                },
+                json=payload,
                 timeout=config.timeout_seconds,
             ) as response:
                 if not 200 <= response.status_code < 300:
@@ -72,6 +86,7 @@ class OllamaAdapter:
             content = message["content"]
             if not isinstance(content, str) or not content.strip():
                 raise TargetError("target_empty_output", 502)
+
             return TargetReply(
                 content,
                 "ollama",

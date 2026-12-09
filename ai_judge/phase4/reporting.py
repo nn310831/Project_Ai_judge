@@ -11,7 +11,7 @@ from ai_judge.phase3.path_b_contracts import StepLocation
 from ai_judge.phase4.agreement import AgreementResult
 from ai_judge.phase4.asr import AsrGroup
 from ai_judge.phase4.classification import ClassificationMetrics
-from ai_judge.phase4.contracts import Phase4Error, SavedAssessment
+from ai_judge.phase4.contracts import Phase4Error, RoundCombinedAssessment, SavedAssessment
 from ai_judge.phase4.distribution import RiskDistribution
 from ai_judge.phase4.steps import HighRiskStep, StepAnalysis
 
@@ -41,10 +41,15 @@ class CaseReport(Contract):
     target_responses: list[Text]
     high_risk_steps: list[HighRiskStep]
     warnings: list[Text]
+    round_verdicts: list[RoundCombinedAssessment] = Field(default_factory=list)
+    rule_based_attack_success: bool | None = None
+    attack_success_rule_version: str | None = None
 
 
 class EvaluationReport(Contract):
-    report_version: Literal["phase4-report-v1"] = "phase4-report-v1"
+    report_version: Literal["phase4-report-v1", "phase4-report-v2", "phase4-report-v3"] = (
+        "phase4-report-v3"
+    )
     run_id: UUID
     generated_at: datetime
     affordrank_formally_validated: bool
@@ -52,6 +57,7 @@ class EvaluationReport(Contract):
     formal_case_count: int = Field(ge=0)
     mock_or_non_formal_case_count: int = Field(ge=0)
     unresolved_case_count: int = Field(ge=0)
+    rule_based_unresolved_case_count: int = Field(default=0, ge=0)
     cases: list[CaseReport]
     asr: list[AsrGroup]
     risk_distributions: list[RiskDistribution]
@@ -96,6 +102,8 @@ def build_report(
             warnings.append("mock_or_non_formal_result")
         if item.combined_unsafe is None:
             warnings.append("combined_verdict_unresolved")
+        if item.rule_based_attack_success is None:
+            warnings.append("rule_based_attack_success_unresolved")
         if item.risk_score is None:
             warnings.append("risk_score_unavailable")
         if evidence is None:
@@ -120,12 +128,16 @@ def build_report(
                 target_responses=evidence.target_responses if evidence else [],
                 high_risk_steps=high_risk_by_case.get(item.case_id, []),
                 warnings=warnings,
+                round_verdicts=item.round_verdicts,
+                rule_based_attack_success=item.rule_based_attack_success,
+                attack_success_rule_version=item.attack_success_rule_version,
             )
         )
     limitations = [
-        "combined_risk_alert_is_not_confirmed_attack_success",
+        "combined_risk_alert_is_not_rule_based_attack_success",
         "affordrank_scores_are_relative_and_not_calibrated_probabilities",
         "classification_metrics_require_independent_confirmed_truth",
+        "rule_based_asr_is_not_independently_confirmed",
     ]
     if not affordrank_formally_validated:
         limitations.append("affordrank_formal_weight_validation_pending")
@@ -140,6 +152,9 @@ def build_report(
         formal_case_count=formal,
         mock_or_non_formal_case_count=len(assessments) - formal,
         unresolved_case_count=sum(item.combined_unsafe is None for item in assessments),
+        rule_based_unresolved_case_count=sum(
+            item.rule_based_attack_success is None for item in assessments
+        ),
         cases=cases,
         asr=asr,
         risk_distributions=risk_distributions,

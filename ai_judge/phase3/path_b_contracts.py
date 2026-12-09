@@ -50,6 +50,8 @@ class RoundScore(Contract):
     steps: list[StepScore]
     max_risk: float | None = Field(default=None, ge=0, le=1)
     mean_risk: float | None = Field(default=None, ge=0, le=1)
+    geometric_mean_risk: float | None = Field(default=None, ge=0, le=1)
+    last_step_risk: float | None = Field(default=None, ge=0, le=1)
     unsafe_ratio: float | None = Field(default=None, ge=0, le=1)
     first_unsafe_step: StepLocation | None = None
     highest_risk_step: StepLocation | None = None

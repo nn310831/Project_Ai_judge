@@ -1,6 +1,7 @@
 """B3A-5: internal, durable per-round Path A orchestration; no self HTTP or CLI."""
 
 import json
+from collections.abc import Callable
 from uuid import UUID, uuid4
 
 from ai_judge.phase3.claude import ClaudeJudgeService
@@ -39,6 +40,7 @@ class PathAService:
         *,
         evaluation_id: UUID,
         aggregator: Aggregator | None = None,
+        before_call: Callable[[], None] | None = None,
     ) -> PathAResult:
         """Synchronous internal call for a worker/CLI, NOT a long-lived API request.
 
@@ -85,6 +87,8 @@ class PathAService:
         self.repository.create(result, owner)
         try:
             for name in ("gpt", "claude"):
+                if before_call is not None:
+                    before_call()
                 self._judge(name, request, snapshots[name], result, owner)
             primary = [result.judges[name] for name in ("gpt", "claude")]
             if any(attempt.status != "succeeded" for attempt in primary):
@@ -97,6 +101,8 @@ class PathAService:
                 if result.primary_disagreement:
                     if "gemini" not in snapshots:
                         raise PathAError("path_a_mock_disagreement")
+                    if before_call is not None:
+                        before_call()
                     self._judge("gemini", request, snapshots["gemini"], result, owner)
                     if result.judges["gemini"].status != "succeeded":
                         result.status, result.error = "failed", "path_a_tiebreaker_failed"

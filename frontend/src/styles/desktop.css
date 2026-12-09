@@ -1,0 +1,17 @@
+.desktop-setup {
+  max-width: 1060px;
+  margin: var(--space-6) auto;
+  padding: 0 var(--space-5);
+}
+.desktop-settings-dialog {
+  width: min(960px, calc(100% - 32px));
+}
+.desktop-settings-dialog .desktop-setup {
+  margin: 0;
+  padding: 0;
+}
+@media (max-width: 600px) {
+  .desktop-settings-dialog {
+    width: calc(100% - 24px);
+  }
+}

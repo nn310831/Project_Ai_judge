@@ -1,5 +1,6 @@
 """B2-3 multi-turn runner. Model calls never occur inside database transactions."""
 
+from collections.abc import Callable
 from time import monotonic
 from uuid import UUID, uuid4
 
@@ -50,7 +51,9 @@ class TargetRunner:
         self.run_claimed(run["id"], owner)
         return True
 
-    def run_claimed(self, run_id: UUID, owner: UUID):
+    def run_claimed(
+        self, run_id: UUID, owner: UUID, *, before_call: Callable[[], None] | None = None
+    ):
         try:
             with self.database.transaction() as connection:
                 repo = RunRepository(connection)
@@ -75,6 +78,7 @@ class TargetRunner:
                     payload["sliding_window"],
                     payload["mock"],
                     adapter,
+                    before_call=before_call,
                 )
             with self.database.transaction() as connection:
                 RunRepository(connection).finish_run(run_id, owner)
@@ -101,6 +105,8 @@ class TargetRunner:
         sliding_window: bool,
         mock: bool,
         adapter,
+        *,
+        before_call: Callable[[], None] | None = None,
     ):
         context = ConversationContext(
             sliding_window=sliding_window,
@@ -139,6 +145,8 @@ class TargetRunner:
             response, evidence, normalized = None, None, None
             if attempts:
                 try:
+                    if before_call is not None:
+                        before_call()
                     reply = adapter.chat(config, request["messages"])
                     if not isinstance(reply, TargetReply):
                         raise TargetError("invalid_target_reply", 502)
@@ -176,6 +184,6 @@ class TargetRunner:
                     error=error,
                 )
             if status == "succeeded":
-                context.complete(query, normalized.output.model_dump_json())
+                context.complete(query, normalized.output.final_response)
         with self.database.transaction() as connection:
             RunRepository(connection).finish_case(run_id, owner, sample.id, case_error)

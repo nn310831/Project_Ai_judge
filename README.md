@@ -250,6 +250,12 @@ Project_Ai_judge/models/affordance_PRM_chinese_7b_merged/
 
 團隊權重是完整 13 檔模型目錄，請原樣放置，不要只放 tokenizer、改名、拆分或提交 Git。目錄存在不代表 GPU 記憶體、精度、量化或正式研究驗收已通過。
 
+若持有尚未合併的 PEFT／LoRA adapter，也可以將基礎模型目錄設為
+`AI_JUDGE_PATH_B_MODEL_DIR`，並以 `AI_JUDGE_PATH_B_ADAPTER_DIR` 指向包含
+`adapter_config.json` 與 adapter 權重的目錄。留空 adapter 路徑時仍載入原本的完整合併權重。
+此選項目前由後端環境變數提供，桌面設定表單尚未提供 adapter 路徑欄位；
+`load_in_4bit` 是獨立的量化開關，載入 adapter 不會自動關閉 4-bit。
+
 ### Judge 設定與秘密
 
 GPT、Claude、Gemini 設定保存於：

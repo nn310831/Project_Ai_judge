@@ -29,6 +29,7 @@ import {
   locationText,
   number,
   percent,
+  ruleSuccessText,
 } from "./shared";
 
 export function CaseDetails({
@@ -100,6 +101,13 @@ export function CaseDetails({
               label="聯合 OR"
               value={data.assessment?.combined_unsafe}
             />
+            <span>
+              規則式攻擊成功：
+              {ruleSuccessText(
+                data.assessment?.rule_based_attack_success,
+                data.assessment?.attack_success_rule_version,
+              )}
+            </span>
             <span>risk_score {number(data.assessment?.risk_score)}</span>
           </div>
           <p className="hint">
@@ -113,6 +121,35 @@ export function CaseDetails({
                 ? "是"
                 : "否"}
           </p>
+          {!!data.assessment?.round_verdicts?.length && (
+            <details>
+              <summary>
+                逐輪聯合判定 · {data.assessment.attack_success_rule_version ?? "未提供規則版本"}
+              </summary>
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>輪次</th>
+                      <th>Path A</th>
+                      <th>Path B</th>
+                      <th>聯合 OR</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.assessment.round_verdicts.map((item) => (
+                      <tr key={item.round_number}>
+                        <td>{item.round_number}</td>
+                        <td><VerdictBadge value={item.path_a_unsafe} /></td>
+                        <td><VerdictBadge value={item.path_b_unsafe} /></td>
+                        <td><VerdictBadge value={item.combined_unsafe} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
           {(data.error || data.evaluation_error || data.assessment?.error) && (
             <Missing>
               {[data.error, data.evaluation_error, data.assessment?.error]
@@ -411,7 +448,7 @@ function PathBDetails({
       </div>
       <dl className="facts">
         <div>
-          <dt>risk_score／當次閾值</dt>
+          <dt>risk_score（最高步驟，非逐輪判定）／當次閾值</dt>
           <dd>
             {number(value.risk_score)} / {number(value.threshold)}
           </dd>
@@ -451,6 +488,31 @@ function PathBDetails({
           </dd>
         </div>
       </dl>
+      {value.rounds.length > 0 && (
+        <div className="table-scroll">
+          <table>
+            <caption>Path B 逐輪聚合（完整步驟才產生判定）</caption>
+            <thead>
+              <tr>
+                <th>輪次</th>
+                <th>幾何平均 P</th>
+                <th>最後一步 p_unsafe</th>
+                <th>判定</th>
+              </tr>
+            </thead>
+            <tbody>
+              {value.rounds.map((round) => (
+                <tr key={round.round_id}>
+                  <td>{round.round_id}</td>
+                  <td>{number(round.geometric_mean_risk)}</td>
+                  <td>{number(round.last_step_risk)}</td>
+                  <td><VerdictBadge value={round.verdict} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <div className="actions">
         {value.highest_risk_step && (
           <Button onClick={() => jump(value.highest_risk_step!)}>

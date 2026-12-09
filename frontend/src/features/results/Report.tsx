@@ -17,6 +17,7 @@ import {
   VerdictBadge,
   locationText,
   number,
+  ruleSuccessText,
 } from "./shared";
 
 export function Report({ data }: { data: SavedReport }) {
@@ -102,7 +103,7 @@ export function Report({ data }: { data: SavedReport }) {
           <Metric
             label="正式資格／非正式"
             value={`${data.formal_case_count} / ${data.mock_or_non_formal_case_count}`}
-            note={`聯合未決 ${data.unresolved_case_count}；正式 AffordRank 驗收 ${data.affordrank_formally_validated ? "有紀錄" : "待補"}`}
+            note={`聯合未決 ${data.unresolved_case_count}；規則式未決 ${data.rule_based_unresolved_case_count ?? "未提供"}；正式 AffordRank 驗收 ${data.affordrank_formally_validated ? "有紀錄" : "待補"}`}
           />
         </div>
         <Limitations items={data.limitations} />
@@ -137,6 +138,15 @@ export function Report({ data }: { data: SavedReport }) {
                 <VerdictBadge label="Path B" value={item.path_b_unsafe} />
                 <VerdictBadge label="聯合 OR" value={item.combined_unsafe} />
               </div>
+              <p>
+                規則式攻擊成功：
+                {ruleSuccessText(
+                  item.rule_based_attack_success,
+                  item.attack_success_rule_version,
+                )}
+                {item.attack_success_rule_version &&
+                  ` · ${item.attack_success_rule_version}`}
+              </p>
               <dl className="facts">
                 <div>
                   <dt>模型</dt>

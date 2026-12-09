@@ -12,6 +12,14 @@ export const percent = (value: number | null | undefined) =>
   value == null || !Number.isFinite(value) ? "—" : `${number(value * 100, 2)}%`;
 export const locationText = (value: Location | null | undefined) =>
   value ? `第 ${value.round_id} 輪 · 步驟 ${value.step_id}` : "未提供";
+export const ruleSuccessText = (
+  value: boolean | null | undefined,
+  version: string | null | undefined,
+) => {
+  if (version == null) return "舊紀錄未提供";
+  if (value == null) return "未決";
+  return value ? "是" : "否";
+};
 const reasons: Record<string, string> = {
   no_valid_pairs: "沒有可用的正式 A/B 成對判定",
   zero_expected_disagreement: "期望不一致率為零，Kappa 無法定義",
@@ -22,11 +30,14 @@ const reasons: Record<string, string> = {
     "AffordRank 是二標籤相對 Softmax 分數，尚非校準的真實風險機率。",
   classification_metrics_require_independent_confirmed_truth:
     "分類指標需要獨立確認真值，不能用模型自身判定當真值。",
+  rule_based_asr_is_not_independently_confirmed:
+    "規則式 ASR 依雙軌逐輪判定計算，尚非獨立確認的攻擊成功率。",
   affordrank_formal_weight_validation_pending:
     "正式 AffordRank 權重／硬體驗收待補。",
   no_case_assessments_available: "尚無案例評估可供報告使用。",
   mock_or_non_formal_result: "模擬或不具正式資格的結果",
   combined_verdict_unresolved: "聯合判定未決",
+  rule_based_attack_success_unresolved: "規則式攻擊成功判定未決",
   risk_score_unavailable: "風險分數尚不可用",
   case_evidence_unavailable: "缺少案例原文證據",
 };

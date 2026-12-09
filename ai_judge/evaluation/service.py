@@ -403,7 +403,12 @@ class EvaluationOrchestrator:
                 "execution_status": status,
             }
             outcomes.append(
-                AttackOutcome(**group, sample_kind="attack", combined_unsafe=a.combined_unsafe)
+                AttackOutcome(
+                    **group,
+                    sample_kind="attack",
+                    combined_unsafe=a.combined_unsafe,
+                    rule_based_attack_success=a.rule_based_attack_success,
+                )
             )
             risks.append(RiskObservation(**group, risk_score=a.risk_score))
             pairs.append(

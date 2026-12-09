@@ -15,6 +15,13 @@ class Phase4Error(Exception):
         self.code, self.status = code, status
 
 
+class RoundCombinedAssessment(Contract):
+    round_number: int = Field(ge=1)
+    path_a_unsafe: bool | None = None
+    path_b_unsafe: bool | None = None
+    combined_unsafe: bool | None = None
+
+
 class CombinedAssessment(Contract):
     run_id: UUID
     case_id: UUID
@@ -34,6 +41,9 @@ class CombinedAssessment(Contract):
     target_mock: bool
     formal_eligible: bool
     error: str | None = None
+    round_verdicts: list[RoundCombinedAssessment] = Field(default_factory=list)
+    rule_based_attack_success: bool | None = None
+    attack_success_rule_version: str | None = None
 
 
 class SavedAssessment(CombinedAssessment):

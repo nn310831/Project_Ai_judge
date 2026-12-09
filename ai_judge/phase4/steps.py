@@ -51,7 +51,7 @@ def analyze_high_risk_steps(results: list[PathBResult], *, limit: int = 100) -> 
         elif result.highest_risk_step is not None:
             raise Phase4Error("inconsistent_highest_risk_step")
         for step in completed:
-            if step.p_unsafe < result.threshold:
+            if step.verdict != "UNSAFE":
                 below += 1
                 continue
             item = HighRiskStep(

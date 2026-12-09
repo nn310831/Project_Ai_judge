@@ -265,10 +265,10 @@ function SavedReportView({
                   </p>
                 </div>
                 <div>
-                  <h3>聯合 OR 與 ASR</h3>
+                  <h3>聯合 OR 與規則式 ASR</h3>
                   <p>
-                    聯合警報不等於確認攻擊成功。ASR、F1
-                    等需要獨立真值，缺失時為「—」。
+                    規則式 ASR 依多數輪或最後一輪的聯合判定計算；獨立確認 ASR 與
+                    F1 仍需外部真值，缺失時為「—」。
                   </p>
                 </div>
               </div>

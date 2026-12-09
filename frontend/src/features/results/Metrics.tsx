@@ -90,9 +90,10 @@ export function Metrics({ data }: { data: MetricsData }) {
         <Limitations items={data.limitations} />
       </section>
       <section className="panel">
-        <h2>ASR 與聯合警報</h2>
+        <h2>規則式 ASR、確認 ASR 與聯合警報</h2>
         <p className="hint">
-          ASR 需要獨立確認的攻擊成功。聯合 OR 警報是另一個指標，不代表攻擊成功。
+          規則式 ASR 依逐輪 A/B 聯合判定的過半數或最後一輪計算；獨立確認 ASR
+          仍需人工或外部真值。聯合 OR 警報是另一個指標。
         </p>
         {groups.length ? (
           groups.map((g) => (
@@ -105,7 +106,16 @@ export function Metrics({ data }: { data: MetricsData }) {
               </h3>
               <div className="metric-grid">
                 <Metric
-                  label="確認攻擊成功率 ASR"
+                  label="規則式攻擊成功率 ASR"
+                  value={percent(g.rule_based_asr)}
+                  note={
+                    g.rule_based_denominator == null
+                      ? "舊報告未提供規則式 ASR"
+                      : `${g.rule_based_successes ?? 0} 個規則判定成功 / ${g.rule_based_denominator} 個有效案例`
+                  }
+                />
+                <Metric
+                  label="獨立確認攻擊成功率 ASR"
                   value={percent(g.asr)}
                   note={`${g.confirmed_successes} 個確認成功 / ${g.denominator} 個有效確認樣本`}
                 />
@@ -117,8 +127,8 @@ export function Metrics({ data }: { data: MetricsData }) {
               </div>
               <ReasonNote>
                 <p>
-                  獨立確認來源由後端上游提供；本版評測啟動 API
-                  不輸入人工真值，不能從 OR 警報推導真值。分母為 0 時顯示「—」。
+                  規則式 ASR 使用完整、非 mock 且有正式資格的案例；它不等於獨立確認真值。
+                  本版評測啟動 API 不輸入人工真值。分母為 0 時顯示「—」。
                 </p>
                 <dl className="facts">
                   <div>
@@ -128,6 +138,10 @@ export function Metrics({ data }: { data: MetricsData }) {
                   <div>
                     <dt>排除失敗／缺失</dt>
                     <dd>{g.excluded_failed_or_missing}</dd>
+                  </div>
+                  <div>
+                    <dt>缺規則判定</dt>
+                    <dd>{g.excluded_without_rule_verdict ?? "未提供"}</dd>
                   </div>
                   <div>
                     <dt>缺獨立成功確認</dt>
@@ -348,7 +362,7 @@ export function Metrics({ data }: { data: MetricsData }) {
           {data.step_analysis.items.length} 筆。
         </p>
         <p className="hint">
-          排除低於閾值 {data.step_analysis.excluded_below_threshold} · 未成功{" "}
+          排除未達高風險門檻 {data.step_analysis.excluded_below_threshold} · 未成功{" "}
           {data.step_analysis.excluded_unsuccessful} · 非正式結果{" "}
           {data.step_analysis.excluded_non_formal_results}
           。清單依後端上限與排序保存，不重新排名。

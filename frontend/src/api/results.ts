@@ -20,6 +20,15 @@ export interface RoundScore {
   steps: Step[];
   coverage: number | null;
   error: string | null;
+  verdict?: Verdict;
+  geometric_mean_risk?: number | null;
+  last_step_risk?: number | null;
+}
+export interface RoundAssessment {
+  round_number: number;
+  path_a_unsafe: boolean | null;
+  path_b_unsafe: boolean | null;
+  combined_unsafe: boolean | null;
 }
 export interface PathB {
   evaluation_id: string;
@@ -97,6 +106,9 @@ export interface Assessment {
   path_b_mock: boolean;
   target_mock: boolean;
   error: string | null;
+  round_verdicts?: RoundAssessment[];
+  rule_based_attack_success?: boolean | null;
+  attack_success_rule_version?: string | null;
 }
 export interface Round {
   round_number: number;
@@ -147,6 +159,10 @@ export interface Asr {
   excluded_failed_or_missing: number;
   excluded_without_confirmation: number;
   excluded_non_formal: number;
+  rule_based_successes?: number;
+  rule_based_denominator?: number;
+  rule_based_asr?: number | null;
+  excluded_without_rule_verdict?: number;
 }
 export interface RiskBin {
   lower: number;
@@ -253,6 +269,7 @@ export interface SavedReport extends Metrics {
   formal_case_count: number;
   mock_or_non_formal_case_count: number;
   unresolved_case_count: number;
+  rule_based_unresolved_case_count?: number;
   cases: CaseReport[];
 }
 export interface Saved<T> {

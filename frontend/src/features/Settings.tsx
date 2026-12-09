@@ -14,6 +14,7 @@ import {
   type SamplingDetail,
 } from "../api/types";
 import { useSession } from "../app/session";
+import { useDesktopEnvironment } from "../app/Desktop";
 import { ResourcesPanel } from "../components/ResourcesPanel";
 import { ModelSelect } from "../components/ModelSelect";
 import { AttackImport } from "./AttackImport";
@@ -44,6 +45,7 @@ const emptySamplingRecords: SampleChoice[] = [];
 export function Settings() {
   const { api, connected, desktop, connect, disconnect, preferences, select } =
     useSession();
+  const desktopEnvironment = useDesktopEnvironment();
   const [token, setToken] = useState("");
   const [modelManagerOpen, setModelManagerOpen] = useState(false);
   const [modelConfigRevision, setModelConfigRevision] = useState(0);
@@ -80,16 +82,29 @@ export function Settings() {
         title="設定與環境"
         description="連接本地服務，準備受測模型與雙軌評判環境。"
       />
-      {desktop ? (
-        <section className="panel">
-          <h2>桌面工作區授權</h2>
-          <p>
-            本次視窗使用短期 HttpOnly session；不需要輸入管理
-            token。關閉軟體即結束此
-            session。部署設定可從上方「本機啟動設定」開啟。
+      {desktop && desktopEnvironment && (
+        <section className="panel" aria-labelledby="desktop-environment-title">
+          <div className="section-heading">
+            <div>
+              <h2 id="desktop-environment-title">本機啟動設定</h2>
+              <p className="hint">設定 PostgreSQL、Ollama、AffordRank 權重與本機模擬允許開關。</p>
+            </div>
+            <div className="actions">
+              <Button onClick={desktopEnvironment.openSettings}>本機啟動設定</Button>
+              <Button onClick={desktopEnvironment.recheck}>重新檢查</Button>
+            </div>
+          </div>
+          <p className="hint">
+            AI Judge 桌面版 {desktopEnvironment.status?.version ?? "未連接"} ·
+            資料庫 {desktopEnvironment.status?.database ?? "未檢查"} ·
+            worker {desktopEnvironment.status?.worker ?? "未檢查"}
           </p>
+          {desktopEnvironment.status?.restart_required && (
+            <p className="notice attention">設定已更新，請關閉並重新啟動軟體套用；目前任務仍沿用原設定。</p>
+          )}
         </section>
-      ) : (
+      )}
+      {!desktop && (
         <section className="panel">
           <div className="section-heading">
             <div>

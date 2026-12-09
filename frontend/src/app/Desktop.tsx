@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ApiClient } from "../api/client";
 import { useQuery } from "../api/useQuery";
 import { useAction } from "../api/useAction";
@@ -32,6 +32,17 @@ interface Configuration {
   judge_mock_enabled: boolean;
   path_b_mock_enabled: boolean;
 }
+interface DesktopEnvironment {
+  status: Status | undefined;
+  openSettings: () => void;
+  recheck: () => void;
+}
+const DesktopEnvironmentContext = createContext<DesktopEnvironment | null>(null);
+
+export function useDesktopEnvironment() {
+  return useContext(DesktopEnvironmentContext);
+}
+
 export function DesktopGate({ children }: { children: ReactNode }) {
   const [revision, setRevision] = useState(0);
   const state = useQuery(`desktop:${revision}`, async (signal) => {
@@ -45,12 +56,12 @@ export function DesktopGate({ children }: { children: ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [autoOpened, setAutoOpened] = useState(false);
   useEffect(() => {
-    if (
-      !autoOpened &&
-      !configuration.loading &&
-      configuration.data &&
-      !configuration.data.database_configured
-    ) {
+    if (state.data && state.data.database !== "ready") {
+      setSettingsOpen(true);
+    }
+  }, [state.data]);
+  useEffect(() => {
+    if (!autoOpened && !configuration.loading && configuration.data && !configuration.data.database_configured) {
       setSettingsOpen(true);
       setAutoOpened(true);
     }
@@ -58,15 +69,14 @@ export function DesktopGate({ children }: { children: ReactNode }) {
   if (state.loading) return <Loading />;
   const ready = state.data?.database === "ready";
   return (
-    <>
-      <div className="desktop-toolbar">
-        <span>
-          AI Judge 桌面版 {state.data?.version} · worker{" "}
-          {state.data?.worker ?? "未連接"}
-        </span>
-        <Button onClick={() => setSettingsOpen(true)}>本機啟動設定</Button>
-        <Button onClick={() => setRevision((v) => v + 1)}>重新檢查</Button>
-      </div>
+    <DesktopEnvironmentContext.Provider value={{
+      status: state.data,
+      openSettings: () => setSettingsOpen(true),
+      recheck: () => {
+        state.refresh();
+        configuration.refresh();
+      },
+    }}>
       {state.error != null && (
         <ErrorState error={state.error} retry={state.refresh} />
       )}
@@ -118,13 +128,8 @@ export function DesktopGate({ children }: { children: ReactNode }) {
           )}
         </div>
       </Dialog>
-      {state.data?.restart_required && (
-        <p className="notice attention">
-          設定已更新，請關閉並重新啟動軟體套用；目前任務仍沿用原設定。
-        </p>
-      )}
       {ready && children}
-    </>
+    </DesktopEnvironmentContext.Provider>
   );
 }
 function Retry({ onDone }: { onDone: () => void }) {

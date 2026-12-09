@@ -101,7 +101,7 @@ export function ResourcesPanel({ detailed = false }: { detailed?: boolean }) {
               </p>
               <p className="hint">
                 {desktop
-                  ? '權重路徑與硬體選項可從上方「本機啟動設定」修改，儲存後重啟軟體。目標電腦的正式驗收須另有紀錄。'
+                  ? '權重路徑與硬體選項可從「設定與環境」頁的「本機啟動設定」修改，儲存後重啟軟體。目標電腦的正式驗收須另有紀錄。'
                   : '權重完整路徑與硬體選項請在後端本機環境設定（AI_JUDGE_PATH_B_MODEL_DIR 等），再重啟 API／worker。本頁無寫入本機環境的權限；目標電腦的正式驗收須另有紀錄。'}
               </p>
             </div>

@@ -182,6 +182,8 @@ Windows 需要已安裝 WebView2 Runtime。build script 會執行 frontend `npm 
 
 打包 App 的設定頁寫入本機 `desktop.json`，不會讀取 repository 根目錄 `.env`。保存後通常回傳 `restart_required=true`，請重開 App。
 
+桌面版在「設定與環境」頁最上方提供「本機啟動設定」與「重新檢查」。前者開啟本機環境設定彈窗，後者重新查詢桌面服務狀態。首次開啟且尚未設定資料庫時會自動開啟彈窗；資料庫未就緒時也可在彈窗內重試。桌面版的工作區授權由本機 session 處理，設定頁不顯示額外的授權區塊。
+
 | 欄位 | 意義 |
 |---|---|
 | `database_url` | PostgreSQL 連線 URL，必須使用 `postgresql+psycopg`；空白密碼欄位代表保留原秘密 |
@@ -194,7 +196,7 @@ Windows 需要已安裝 WebView2 Runtime。build script 會執行 frontend `npm 
 | `max_input_tokens` | AffordRank token 上限，128～131072 |
 | `hardware_profile` | 可追溯硬體代號，例如 `windows-nvidia-preview`；不是驗收通過旗標 |
 
-桌面設定頁不允許修改 mock gate、Judge API key、任意 base URL、正式驗收 reference 或研究閾值；這些欄位只能由本機環境／受保護設定管理。
+本機啟動設定可調整三種 mock 允許開關及 Ollama Base URL allowlist；Path A Judge 的 API key 由 Judge 設定管理。正式驗收 reference 與研究閾值仍依受保護的設定流程管理。
 
 Path A 的 GPT／Claude／Gemini 選取會直接使用已載入的設定清單更新目前選擇，不會重新載入頁面或跳回頁首。
 

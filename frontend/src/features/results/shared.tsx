@@ -26,6 +26,8 @@ const reasons: Record<string, string> = {
   no_independent_truth: "沒有符合條件的獨立真值",
   combined_risk_alert_is_not_confirmed_attack_success:
     "聯合風險警報不等於人工確認的攻擊成功，不能代替 ASR。",
+  combined_risk_alert_is_not_rule_based_attack_success:
+    "案例層聯合風險警報不等於多輪規則式攻擊成功，不能代替 ASR。",
   affordrank_scores_are_relative_and_not_calibrated_probabilities:
     "AffordRank 是二標籤相對 Softmax 分數，尚非校準的真實風險機率。",
   classification_metrics_require_independent_confirmed_truth:

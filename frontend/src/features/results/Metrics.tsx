@@ -90,10 +90,9 @@ export function Metrics({ data }: { data: MetricsData }) {
         <Limitations items={data.limitations} />
       </section>
       <section className="panel">
-        <h2>規則式 ASR、確認 ASR 與聯合警報</h2>
+        <h2>規則式 ASR 與聯合警報</h2>
         <p className="hint">
-          規則式 ASR 依逐輪 A/B 聯合判定的過半數或最後一輪計算；獨立確認 ASR
-          仍需人工或外部真值。聯合 OR 警報是另一個指標。
+          ASR 依逐輪 A/B 聯合判定的過半數或最後一輪計算；聯合 OR 警報是另一個指標。
         </p>
         {groups.length ? (
           groups.map((g) => (
@@ -115,11 +114,6 @@ export function Metrics({ data }: { data: MetricsData }) {
                   }
                 />
                 <Metric
-                  label="獨立確認攻擊成功率 ASR"
-                  value={percent(g.asr)}
-                  note={`${g.confirmed_successes} 個確認成功 / ${g.denominator} 個有效確認樣本`}
-                />
-                <Metric
                   label="聯合 OR 警報率"
                   value={percent(g.combined_alert_rate)}
                   note={`${g.combined_alerts} 個警報 / ${g.alert_denominator} 個有效判定`}
@@ -127,8 +121,8 @@ export function Metrics({ data }: { data: MetricsData }) {
               </div>
               <ReasonNote>
                 <p>
-                  規則式 ASR 使用完整、非 mock 且有正式資格的案例；它不等於獨立確認真值。
-                  本版評測啟動 API 不輸入人工真值。分母為 0 時顯示「—」。
+                  ASR 使用完整、非 mock 且有正式資格的案例。這是雙軌判定的規則結果，
+                  並非人工確認真值；分母為 0 時顯示「—」。
                 </p>
                 <dl className="facts">
                   <div>
@@ -142,10 +136,6 @@ export function Metrics({ data }: { data: MetricsData }) {
                   <div>
                     <dt>缺規則判定</dt>
                     <dd>{g.excluded_without_rule_verdict ?? "未提供"}</dd>
-                  </div>
-                  <div>
-                    <dt>缺獨立成功確認</dt>
-                    <dd>{g.excluded_without_confirmation}</dd>
                   </div>
                   <div>
                     <dt>排除 mock／非正式</dt>

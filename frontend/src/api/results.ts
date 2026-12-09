@@ -149,15 +149,11 @@ export interface CasePage extends Page<CaseResult> {
 export interface Asr {
   target_model: string;
   attack_subcategory: string;
-  confirmed_successes: number;
-  denominator: number;
-  asr: number | null;
   combined_alerts: number;
   alert_denominator: number;
   combined_alert_rate: number | null;
   excluded_normal_controls: number;
   excluded_failed_or_missing: number;
-  excluded_without_confirmation: number;
   excluded_non_formal: number;
   rule_based_successes?: number;
   rule_based_denominator?: number;

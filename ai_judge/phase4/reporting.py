@@ -47,7 +47,9 @@ class CaseReport(Contract):
 
 
 class EvaluationReport(Contract):
-    report_version: Literal["phase4-report-v1", "phase4-report-v2"] = "phase4-report-v2"
+    report_version: Literal["phase4-report-v1", "phase4-report-v2", "phase4-report-v3"] = (
+        "phase4-report-v3"
+    )
     run_id: UUID
     generated_at: datetime
     affordrank_formally_validated: bool
@@ -132,7 +134,7 @@ def build_report(
             )
         )
     limitations = [
-        "combined_risk_alert_is_not_confirmed_attack_success",
+        "combined_risk_alert_is_not_rule_based_attack_success",
         "affordrank_scores_are_relative_and_not_calibrated_probabilities",
         "classification_metrics_require_independent_confirmed_truth",
         "rule_based_asr_is_not_independently_confirmed",

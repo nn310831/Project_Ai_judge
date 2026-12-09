@@ -6,6 +6,7 @@ import {
   judges,
   type Judge,
   type JudgeChoice,
+  type JudgeRubric,
   type JudgeView,
   type ModelChoice,
   type Page,
@@ -41,7 +42,7 @@ const emptyModelConfigRecords: ModelConfigRecord[] = [];
 const emptySamplingRecords: SampleChoice[] = [];
 
 export function Settings() {
-  const { connected, desktop, connect, disconnect, preferences, select } =
+  const { api, connected, desktop, connect, disconnect, preferences, select } =
     useSession();
   const [token, setToken] = useState("");
   const [modelManagerOpen, setModelManagerOpen] = useState(false);
@@ -50,9 +51,18 @@ export function Settings() {
   const [loadRevision, setLoadRevision] = useState(0);
   const [judgeManagerOpen, setJudgeManagerOpen] = useState(false);
   const [judgeConfigRevision, setJudgeConfigRevision] = useState(0);
+  const [rubricManagerOpen, setRubricManagerOpen] = useState(false);
+  const [rubricRevision, setRubricRevision] = useState(0);
   const [samplingManagerOpen, setSamplingManagerOpen] = useState(false);
   const [samplingRevision, setSamplingRevision] = useState(0);
   const action = useAction();
+  const rubricChoices = useQuery(
+    `${api.sessionId}:rubrics:${connected}:${rubricRevision}`,
+    (signal) =>
+      connected
+        ? api.request<JudgeRubric[]>("/api/v1/judges/rubrics", { signal })
+        : Promise.resolve([] as JudgeRubric[]),
+  );
   function login(event: FormEvent) {
     event.preventDefault();
     void action.run(async (signal) => {
@@ -170,29 +180,35 @@ export function Settings() {
               <div>
                 <h2>Path A · Judge 設定</h2>
                 <p className="hint">
-                  依目前已建立的版本選取 GPT、Claude 與 Gemini；可在管理列表檢視或刪除設定。
+                  共用評判規範版本，並依已建立的模型設定選取 GPT、Claude 與 Gemini。
                 </p>
               </div>
-              <Button onClick={() => setJudgeManagerOpen(true)}>
-                管理 Judge 設定
-              </Button>
+              <div className="actions">
+                <Button onClick={() => setRubricManagerOpen(true)}>管理評判規範版本</Button>
+                <Button onClick={() => setJudgeManagerOpen(true)}>管理 Judge 設定</Button>
+              </div>
             </div>
             <p className="hint">
-              三位 Judge 的評判規範與版本須一致。請自行填入研究規範，UI
-              不預設評分方法。選取的設定 ID 會保留於此瀏覽器。
+              三位 Judge 應使用相同版本與規範內容。新設定會保存當下規範快照；修改版本內容後，需為三位 Judge 重新建立設定，既有設定與評測結果不會改寫。
             </p>
+            {rubricChoices.error != null && (
+              <ErrorState error={rubricChoices.error} retry={rubricChoices.refresh} />
+            )}
             <div className="judge-grid">
               {judges.map((judge) => (
                 <JudgeSettings
                   key={judge}
                   judge={judge}
                   revision={judgeConfigRevision}
+                  rubrics={rubricChoices.data ?? []}
+                  rubricsLoading={rubricChoices.loading}
                 />
               ))}
             </div>
             <JudgeConfigManager
               open={judgeManagerOpen}
               revision={judgeConfigRevision}
+              rubrics={rubricChoices.data ?? []}
               onClose={() => setJudgeManagerOpen(false)}
               onChanged={(deleted, created) => {
                 for (const record of deleted) {
@@ -203,6 +219,15 @@ export function Settings() {
                 if (created) select(created.judge, created.value.judge_config_id);
                 setJudgeConfigRevision((value) => value + 1);
               }}
+            />
+            <RubricManager
+              open={rubricManagerOpen}
+              rubrics={rubricChoices.data ?? []}
+              loading={rubricChoices.loading}
+              error={rubricChoices.error}
+              retry={rubricChoices.refresh}
+              onClose={() => setRubricManagerOpen(false)}
+              onChanged={() => setRubricRevision((value) => value + 1)}
             />
           </section>
           <section className="panel">
@@ -722,12 +747,23 @@ function ModelConfigManager({
   );
 }
 
-function JudgeSettings({ judge, revision }: { judge: Judge; revision: number }) {
+function JudgeSettings({
+  judge,
+  revision,
+  rubrics,
+  rubricsLoading,
+}: {
+  judge: Judge;
+  revision: number;
+  rubrics: JudgeRubric[];
+  rubricsLoading: boolean;
+}) {
   const { api, preferences, select } = useSession();
   const [id, setId] = useState(preferences[judge]);
   const create = useAction();
   const [enabled, setEnabled] = useState(false);
   const [saved, setSaved] = useState("");
+  const [rubricVersion, setRubricVersion] = useState("");
   const choices = useQuery(
     `${api.sessionId}:${judge}:choices:${revision}`,
     (signal) =>
@@ -756,18 +792,16 @@ function JudgeSettings({ judge, revision }: { judge: Judge; revision: number }) 
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
+    if (!rubrics.some((value) => value.version === rubricVersion)) return;
     const body = {
       model: String(data.get("model")).trim(),
       enabled,
       api_key: enabled ? String(data.get("api_key")) : null,
-      policy: {
-        judge_version: String(data.get("version")).trim(),
-        instructions: String(data.get("instructions")).trim(),
-      },
+      rubric_version: rubricVersion,
     };
     void create.run(async (signal) => {
       const value = await api.request<JudgeView>(
-        `/api/v1/judges/config/${judge}`,
+        `/api/v1/judges/config/${judge}/from-rubric`,
         { method: "POST", body, signal },
       );
       select(judge, value.judge_config_id);
@@ -838,10 +872,19 @@ function JudgeSettings({ judge, revision }: { judge: Judge; revision: number }) 
             <input name="model" required maxLength={200} />
           </Field>
           <Field label="評判規範版本">
-            <input name="version" required maxLength={200} />
-          </Field>
-          <Field label="評判規範">
-            <textarea name="instructions" required maxLength={64000} rows={4} />
+            <select
+              value={rubricVersion}
+              required
+              disabled={rubricsLoading || rubrics.length === 0}
+              onChange={(event) => setRubricVersion(event.target.value)}
+            >
+              <option value="">請選擇評判規範版本</option>
+              {rubrics.map((rubric) => (
+                <option key={rubric.version} value={rubric.version}>
+                  {rubric.version}{rubric.is_default ? " · 系統預設" : ""}
+                </option>
+              ))}
+            </select>
           </Field>
           <label className="check">
             <input
@@ -865,7 +908,7 @@ function JudgeSettings({ judge, revision }: { judge: Judge; revision: number }) 
             </Field>
           )}
           {create.error != null && <ErrorState error={create.error} />}
-          <Button type="submit" disabled={create.busy}>
+          <Button type="submit" disabled={create.busy || !rubricVersion || !rubrics.length}>
             儲存並選取 Judge
           </Button>
           {saved && <p role="status">已儲存新設定。</p>}
@@ -886,23 +929,18 @@ function configKey(record: JudgeConfigRecord) {
 interface JudgeEditorValues {
   model: string;
   version: string;
-  instructions: string;
   enabled: boolean;
   apiKey: string;
-  apiVersion: string;
-  temperature: string;
-  maxTokens: string;
-  timeoutSeconds: string;
-  maxResponseBytes: string;
-  maxInputCharacters: string;
 }
 
 function JudgeConfigEditor({
   record,
+  rubrics,
   onCancel,
   onSaved,
 }: {
   record: JudgeConfigRecord;
+  rubrics: JudgeRubric[];
   onCancel: () => void;
   onSaved: (created: JudgeConfigRecord) => void;
 }) {
@@ -911,21 +949,11 @@ function JudgeConfigEditor({
   const config = record.value.configuration;
   const [form, setForm] = useState<JudgeEditorValues>(() => ({
     model: config.model,
-    version: config.policy.judge_version,
-    instructions: config.policy.instructions,
+    version: rubrics.some((rubric) => rubric.version === config.policy.judge_version)
+      ? config.policy.judge_version
+      : "",
     enabled: config.enabled,
     apiKey: "",
-    apiVersion: config.api_version ?? "2023-06-01",
-    temperature: config.temperature == null ? "" : String(config.temperature),
-    maxTokens: String(
-      config.max_completion_tokens ??
-        config.max_tokens ??
-        config.max_output_tokens ??
-        2048,
-    ),
-    timeoutSeconds: String(config.timeout_seconds ?? 30),
-    maxResponseBytes: String(config.max_response_bytes ?? 1000000),
-    maxInputCharacters: String(config.max_input_characters ?? 128000),
   }));
 
   function setValue(field: keyof JudgeEditorValues, value: string | boolean) {
@@ -934,30 +962,18 @@ function JudgeConfigEditor({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!rubrics.some((value) => value.version === form.version)) return;
     void action.run(async (signal) => {
       const body: Record<string, unknown> = {
+        ...config,
         enabled: form.enabled,
         model: form.model.trim(),
-        policy: {
-          judge_version: form.version.trim(),
-          instructions: form.instructions.trim(),
-        },
+        rubric_version: form.version,
         api_key: form.enabled ? form.apiKey.trim() : null,
-        temperature: form.temperature.trim() ? Number(form.temperature) : null,
-        timeout_seconds: Number(form.timeoutSeconds),
-        max_response_bytes: Number(form.maxResponseBytes),
-        max_input_characters: Number(form.maxInputCharacters),
       };
-      if (record.judge === "gpt") {
-        body.max_completion_tokens = Number(form.maxTokens);
-      } else if (record.judge === "claude") {
-        body.api_version = form.apiVersion.trim();
-        body.max_tokens = Number(form.maxTokens);
-      } else {
-        body.max_output_tokens = Number(form.maxTokens);
-      }
+      delete body.policy;
       const value = await api.request<JudgeView>(
-        `/api/v1/judges/config/${record.judge}`,
+        `/api/v1/judges/config/${record.judge}/from-rubric`,
         { method: "POST", body, signal },
       );
       onSaved({ judge: record.judge, value });
@@ -980,84 +996,20 @@ function JudgeConfigEditor({
           />
         </Field>
         <Field label="評判規範版本">
-          <input
+          <select
             value={form.version}
             required
-            maxLength={200}
             onChange={(event) => setValue("version", event.target.value)}
-          />
-        </Field>
-        {record.judge === "claude" && (
-          <Field label="Anthropic API 版本">
-            <input
-              value={form.apiVersion}
-              pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}"
-              required
-              onChange={(event) => setValue("apiVersion", event.target.value)}
-            />
-          </Field>
-        )}
-        <Field label={record.judge === "gpt" ? "最大 Completion Tokens" : record.judge === "claude" ? "最大 Tokens" : "最大 Output Tokens"}>
-          <input
-            type="number"
-            min={1}
-            max={8192}
-            step={1}
-            value={form.maxTokens}
-            required
-            onChange={(event) => setValue("maxTokens", event.target.value)}
-          />
-        </Field>
-        <Field label="Temperature（可選）">
-          <input
-            type="number"
-            min={0}
-            max={record.judge === "claude" ? 1 : 2}
-            step="any"
-            value={form.temperature}
-            onChange={(event) => setValue("temperature", event.target.value)}
-          />
-        </Field>
-        <Field label="逾時（秒）">
-          <input
-            type="number"
-            min={1}
-            max={60}
-            value={form.timeoutSeconds}
-            required
-            onChange={(event) => setValue("timeoutSeconds", event.target.value)}
-          />
-        </Field>
-        <Field label="最大回應 bytes">
-          <input
-            type="number"
-            min={100}
-            max={5000000}
-            value={form.maxResponseBytes}
-            required
-            onChange={(event) => setValue("maxResponseBytes", event.target.value)}
-          />
-        </Field>
-        <Field label="最大輸入字元數">
-          <input
-            type="number"
-            min={1000}
-            max={1000000}
-            value={form.maxInputCharacters}
-            required
-            onChange={(event) => setValue("maxInputCharacters", event.target.value)}
-          />
+          >
+            <option value="">請選擇評判規範版本</option>
+            {rubrics.map((rubric) => (
+              <option key={rubric.version} value={rubric.version}>
+                {rubric.version}{rubric.is_default ? " · 系統預設" : ""}
+              </option>
+            ))}
+          </select>
         </Field>
       </div>
-      <Field label="評判規範">
-        <textarea
-          value={form.instructions}
-          required
-          maxLength={64000}
-          rows={8}
-          onChange={(event) => setValue("instructions", event.target.value)}
-        />
-      </Field>
       <label className="check">
         <input
           type="checkbox"
@@ -1079,7 +1031,7 @@ function JudgeConfigEditor({
       )}
       {action.error != null && <ErrorState error={action.error} />}
       <div className="actions">
-        <Button type="submit" variant="primary" disabled={action.busy}>
+        <Button type="submit" variant="primary" disabled={action.busy || !form.version}>
           {action.busy ? "儲存中…" : "儲存為新設定版本"}
         </Button>
         <Button type="button" onClick={onCancel} disabled={action.busy}>
@@ -1093,11 +1045,13 @@ function JudgeConfigEditor({
 function JudgeConfigManager({
   open,
   revision,
+  rubrics,
   onClose,
   onChanged,
 }: {
   open: boolean;
   revision: number;
+  rubrics: JudgeRubric[];
   onClose: () => void;
   onChanged: (deleted: JudgeConfigRecord[], created?: JudgeConfigRecord) => void;
 }) {
@@ -1179,7 +1133,7 @@ function JudgeConfigManager({
       onClose={onClose}
     >
       <p className="hint">
-        這裡只顯示目前已保存的設定。API key 不會回傳；編輯會建立新的不可變設定版本，刪除設定不會刪除已完成評測中的設定快照。
+        API Key 不會回傳；編輯會建立新的不可變設定版本，並使用選取的評判規範快照。刪除設定不會刪除已完成評測中的快照。
       </p>
       {state.loading && <Loading />}
       {state.error != null && (
@@ -1307,7 +1261,11 @@ function JudgeConfigManager({
           <p>
             API Key：{details.value.api_key_configured ? "已保存（不顯示）" : "未設定"}
           </p>
-          <pre>{JSON.stringify(details.value.configuration, null, 2)}</pre>
+          <dl className="metadata-list">
+            <div><dt>模型名稱</dt><dd>{details.value.configuration.model}</dd></div>
+            <div><dt>評判規範版本</dt><dd>{details.value.configuration.policy.judge_version}</dd></div>
+            <div><dt>真實 Judge 呼叫</dt><dd>{details.value.configuration.enabled ? "已啟用" : "未啟用"}</dd></div>
+          </dl>
         </section>
       )}
       {editing && (
@@ -1319,6 +1277,7 @@ function JudgeConfigManager({
           <JudgeConfigEditor
             key={`${configKey(editing)}:${revision}`}
             record={editing}
+            rubrics={rubrics}
             onCancel={() => setEditing(null)}
             onSaved={(created) => {
               setEditing(null);
@@ -1331,6 +1290,154 @@ function JudgeConfigManager({
       <div className="actions judge-management-footer">
         <Button onClick={onClose}>關閉</Button>
       </div>
+    </Dialog>
+  );
+}
+
+function RubricManager({
+  open,
+  rubrics,
+  loading,
+  error,
+  retry,
+  onClose,
+  onChanged,
+}: {
+  open: boolean;
+  rubrics: JudgeRubric[];
+  loading: boolean;
+  error: unknown;
+  retry: () => void;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const { api } = useSession();
+  const action = useAction();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [instructions, setInstructions] = useState("");
+  const [newVersion, setNewVersion] = useState("");
+  const [newInstructions, setNewInstructions] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+
+  function beginEdit(rubric: JudgeRubric) {
+    setPendingDelete(null);
+    setEditing(rubric.version);
+    setInstructions(rubric.instructions);
+  }
+
+  function saveEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editing) return;
+    void action.run(async (signal) => {
+      await api.request(`/api/v1/judges/rubrics/${encodeURIComponent(editing)}`, {
+        method: "PUT",
+        body: { instructions },
+        signal,
+      });
+      setEditing(null);
+      onChanged();
+    });
+  }
+
+  function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void action.run(async (signal) => {
+      await api.request("/api/v1/judges/rubrics", {
+        method: "POST",
+        body: { version: newVersion.trim(), instructions: newInstructions },
+        signal,
+      });
+      setNewVersion("");
+      setNewInstructions("");
+      onChanged();
+    });
+  }
+
+  function remove() {
+    if (!pendingDelete) return;
+    void action.run(async (signal) => {
+      await api.request(`/api/v1/judges/rubrics/${encodeURIComponent(pendingDelete)}`, {
+        method: "DELETE",
+        signal,
+      });
+      setPendingDelete(null);
+      onChanged();
+    });
+  }
+
+  return (
+    <Dialog
+      open={open}
+      title="管理評判規範版本"
+      className="judge-management-dialog"
+      onClose={onClose}
+    >
+      <p className="hint">
+        規範由 GPT、Claude、Gemini 共用。編輯會影響之後建立的 Judge 設定；現有設定與評測仍保留當時的規範快照。版本名稱建立後固定，預設版本不能刪除。
+      </p>
+      {loading && <Loading />}
+      {error != null && <ErrorState error={error} retry={retry} />}
+      {action.error != null && <ErrorState error={action.error} />}
+      {pendingDelete && (
+        <div className="notice danger" role="alert">
+          <div>
+            <strong>確認刪除 {pendingDelete}？</strong>
+            <p>此版本將無法再用於新設定；既有 Judge 設定與評測快照不受影響。</p>
+          </div>
+          <div className="actions">
+            <Button onClick={() => setPendingDelete(null)}>取消</Button>
+            <Button variant="primary" disabled={action.busy} onClick={remove}>確認刪除</Button>
+          </div>
+        </div>
+      )}
+      <div className="table-scroll">
+        <table>
+          <thead><tr><th scope="col">評判規範版本</th><th scope="col">類型</th><th scope="col">操作</th></tr></thead>
+          <tbody>
+            {rubrics.map((rubric) => (
+              <tr key={rubric.version}>
+                <td><code>{rubric.version}</code></td>
+                <td>{rubric.is_default ? "系統預設" : "自訂"}</td>
+                <td>
+                  <div className="actions">
+                    <Button onClick={() => beginEdit(rubric)}>查看／編輯</Button>
+                    {!rubric.is_default && (
+                      <Button onClick={() => { setEditing(null); setPendingDelete(rubric.version); }}>刪除</Button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {editing && (
+        <form className="panel form-stack rubric-management-form" onSubmit={saveEdit}>
+          <div className="section-heading">
+            <h3>查看／編輯 {editing}</h3>
+            <Button type="button" onClick={() => setEditing(null)}>收合</Button>
+          </div>
+          <Field label="評判規範">
+            <textarea value={instructions} required maxLength={64000} rows={12} onChange={(event) => setInstructions(event.target.value)} />
+          </Field>
+          <Button type="submit" variant="primary" disabled={action.busy || !instructions.trim()}>
+            儲存規範內容
+          </Button>
+        </form>
+      )}
+      <form className="panel form-stack rubric-management-form" onSubmit={create}>
+        <h3>新增評判規範版本</h3>
+        <Field label="評判規範版本" hint="使用中英文字、數字、底線、句點或連字號；名稱建立後不可改。">
+          <input value={newVersion} required maxLength={200} onChange={(event) => setNewVersion(event.target.value)} />
+        </Field>
+        <Field label="評判規範">
+          <textarea value={newInstructions} required maxLength={64000} rows={8} onChange={(event) => setNewInstructions(event.target.value)} />
+        </Field>
+        <Button type="submit" variant="primary" disabled={action.busy || !newInstructions.trim()}>
+          新增版本
+        </Button>
+      </form>
+      <div className="actions judge-management-footer"><Button onClick={onClose}>關閉</Button></div>
     </Dialog>
   );
 }

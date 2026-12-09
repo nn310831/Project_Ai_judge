@@ -36,6 +36,9 @@ from ai_judge.phase3.path_b_config import PathBSettings
 from ai_judge.phase3.path_b_contracts import PathBError
 from ai_judge.phase3.path_b_routes import router as path_b_router
 from ai_judge.phase3.routes import router as gpt_router
+from ai_judge.phase3.rubric_routes import config_router as rubric_config_router
+from ai_judge.phase3.rubric_routes import router as rubric_router
+from ai_judge.phase3.rubrics import RubricStore
 from ai_judge.phase4.contracts import Phase4Error
 from ai_judge.phase4.routes import report_router as phase4_report_router
 from ai_judge.phase4.routes import router as phase4_router
@@ -60,6 +63,7 @@ def create_app(
     gemini_store: GeminiConfigStore | None = None,
     gemini_settings: GeminiSettings | None = None,
     gpt_store: GptConfigStore | None = None,
+    rubric_store: RubricStore | None = None,
     gpt_settings: GptSettings | None = None,
     path_b_settings: PathBSettings | None = None,
     path_b_scorer_provider: ScorerProvider | None = None,
@@ -84,6 +88,14 @@ def create_app(
             app.state.gemini_store, gemini_settings or GeminiSettings(), client
         )
         app.state.gpt_store = gpt_store or GptConfigStore()
+        app.state.rubric_store = rubric_store or RubricStore(
+            app.state.gpt_store.directory.parent / "rubrics"
+        )
+        app.state.rubric_store.import_existing(
+            store
+            for store in (app.state.gpt_store, app.state.claude_store, app.state.gemini_store)
+            if store.directory.parent == app.state.rubric_store.directory.parent
+        )
         app.state.gpt_judge = GptJudgeService(
             app.state.gpt_store, gpt_settings or GptSettings(), client
         )
@@ -123,6 +135,8 @@ def create_app(
     app.include_router(gpt_router)
     app.include_router(claude_router)
     app.include_router(gemini_router)
+    app.include_router(rubric_router)
+    app.include_router(rubric_config_router)
     app.include_router(path_a_router)
     app.include_router(path_b_router)
     app.include_router(phase4_router)

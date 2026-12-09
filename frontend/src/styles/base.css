@@ -887,6 +887,31 @@ dialog > .actions {
   max-height: 320px;
   margin-top: var(--space-4);
 }
+.metadata-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+}
+.metadata-list > div {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) minmax(0, 2fr);
+  gap: var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+.metadata-list dt {
+  color: var(--color-muted);
+}
+.metadata-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.rubric-management-form {
+  margin-top: var(--space-5);
+}
+.rubric-management-form textarea {
+  min-height: 180px;
+}
 .model-config-details {
   margin-top: var(--space-6);
 }

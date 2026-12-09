@@ -168,6 +168,9 @@ def create_desktop_app(runtime):
                 # They remain disabled and still require the per-run mock opt-in.
                 backend.state.gpt_store.ensure_mock_default()
                 backend.state.claude_store.ensure_mock_default()
+                backend.state.rubric_store.import_existing(
+                    (backend.state.gpt_store, backend.state.claude_store)
+                )
                 runtime.backend = backend
                 runtime.backend_error = None
             except Exception:

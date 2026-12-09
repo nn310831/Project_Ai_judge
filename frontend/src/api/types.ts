@@ -127,6 +127,11 @@ export interface JudgeConfiguration {
   max_response_bytes?: number;
   max_input_characters?: number;
 }
+export interface JudgeRubric {
+  version: string;
+  instructions: string;
+  is_default: boolean;
+}
 export interface JudgeView {
   judge_config_id: string;
   configuration: JudgeConfiguration;

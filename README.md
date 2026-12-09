@@ -548,6 +548,10 @@ npm run lint
 npm run build
 ```
 
+### 前端 Design System
+
+介面使用本機可用的系統字型與集中管理的色彩、間距、圓角及陰影。設計原則、版面規則與元件狀態記錄在 [`design-system/ai-judge/MASTER.md`](design-system/ai-judge/MASTER.md)；修改視覺風格時先調整 `frontend/src/styles/tokens.css`，再視需要調整 `base.css`、`results.css` 與 `desktop.css`。完成後執行上方的 typecheck、lint、build，並檢查桌面與窄視窗介面。
+
 Windows 的 `.exe` 建置必須在 Windows；Mac 上可以做 Ruff、compileall、前端 build 與設定合成驗證，但不能宣稱 Windows WebView2、Windows GUI、Windows lock、CUDA 或正式權重已通過。
 
 ## 10. 常見問題與安全限制

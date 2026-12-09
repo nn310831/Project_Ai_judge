@@ -38,6 +38,14 @@ function AppShell() {
     document.querySelector<HTMLElement>("h1")?.focus();
     window.scrollTo(0, 0);
   }, [location.pathname]);
+  useEffect(() => {
+    if (!menu) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenu(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [menu]);
   return (
     <div className="app-shell">
       <a
@@ -50,15 +58,24 @@ function AppShell() {
       >
         跳至主要內容
       </a>
-      <aside className={`sidebar ${menu ? "is-open" : ""}`}>
-        <Link to="/" className="brand">
-          <span className="brand-mark">
-            <Icon name="shield" />
-          </span>
-          <div>
-            AI Judge<small>Safety Research Console</small>
-          </div>
-        </Link>
+      <aside id="workspace-navigation" className={`sidebar ${menu ? "is-open" : ""}`}>
+        <div className="sidebar-heading">
+          <Link to="/" className="brand">
+            <span className="brand-mark">
+              <Icon name="shield" />
+            </span>
+            <div>
+              AI Judge<small>Safety Research Console</small>
+            </div>
+          </Link>
+          <Button
+            className="menu-close"
+            aria-label="關閉導覽"
+            onClick={() => setMenu(false)}
+          >
+            <Icon name="close" />
+          </Button>
+        </div>
         <span className="nav-caption">工作區</span>
         <nav aria-label="主要導覽">
           {(
@@ -82,6 +99,14 @@ function AppShell() {
           <small>{desktop ? "E2E · 桌面預覽版" : "E2E · 前端開發版"}</small>
         </div>
       </aside>
+      {menu && (
+        <button
+          type="button"
+          className="menu-backdrop"
+          aria-label="關閉導覽"
+          onClick={() => setMenu(false)}
+        />
+      )}
       <div className="workspace">
         <header className="topbar">
           <div className="actions">
@@ -89,6 +114,7 @@ function AppShell() {
               className="menu-toggle"
               aria-label={menu ? "收合導覽" : "展開導覽"}
               aria-expanded={menu}
+              aria-controls="workspace-navigation"
               onClick={() => setMenu(!menu)}
             >
               <Icon name="menu" />

@@ -4,22 +4,43 @@
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-5);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-5);
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
   font-size: var(--text-sm);
   position: relative;
   z-index: 20;
 }
+.desktop-toolbar > span {
+  color: var(--color-muted);
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
 .desktop-setup {
-  max-width: 1000px;
+  max-width: 1060px;
   margin: var(--space-6) auto;
   padding: 0 var(--space-5);
 }
 .desktop-settings-dialog {
-  width: min(920px, calc(100% - 32px));
+  width: min(960px, calc(100% - 32px));
 }
 .desktop-settings-dialog .desktop-setup {
   margin: 0;
   padding: 0;
+}
+@media (max-width: 600px) {
+  .desktop-toolbar {
+    justify-content: flex-start;
+    padding-inline: var(--space-4);
+  }
+  .desktop-toolbar > span {
+    width: 100%;
+  }
+  .desktop-toolbar .button {
+    flex: 1;
+  }
+  .desktop-settings-dialog {
+    width: calc(100% - 24px);
+  }
 }

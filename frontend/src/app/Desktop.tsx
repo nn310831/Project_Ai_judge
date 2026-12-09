@@ -74,6 +74,7 @@ export function DesktopGate({ children }: { children: ReactNode }) {
         open={settingsOpen}
         title="本機環境與啟動設定"
         className="desktop-settings-dialog"
+        canClose={ready}
         onClose={() => {
           if (ready) setSettingsOpen(false);
         }}

@@ -24,6 +24,7 @@ export function Icon({
     | "check"
     | "refresh"
     | "menu"
+    | "close"
     | "shield";
 }) {
   const paths = {
@@ -36,6 +37,7 @@ export function Icon({
     check: "m5 12 4 4L19 6",
     refresh: "M20 7a9 9 0 1 0 1 8M20 2v6h-6",
     menu: "M4 6h16M4 12h16M4 18h16",
+    close: "M6 6l12 12M18 6 6 18",
     shield: "M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6ZM8 12l3 3 5-6",
   };
   return (
@@ -233,12 +235,14 @@ export function Dialog({
   children,
   onClose,
   className = "",
+  canClose = true,
 }: {
   open: boolean;
   title: string;
   children: ReactNode;
   onClose: () => void;
   className?: string;
+  canClose?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -259,10 +263,17 @@ export function Dialog({
       aria-labelledby={id}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        if (canClose) onClose();
       }}
     >
-      <h2 id={id}>{title}</h2>
+      <div className="dialog-header">
+        <h2 id={id}>{title}</h2>
+        {canClose && (
+          <Button variant="quiet" aria-label="關閉對話框" onClick={onClose}>
+            <Icon name="close" />
+          </Button>
+        )}
+      </div>
       {children}
     </dialog>
   );

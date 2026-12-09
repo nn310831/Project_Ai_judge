@@ -15,11 +15,27 @@ nav.result-tabs {
   overflow-x: auto;
   gap: var(--space-2);
   border-bottom: 1px solid var(--color-border);
-  padding-bottom: var(--space-3);
+  padding-bottom: 0;
   margin: var(--space-6) 0;
 }
 .result-tabs a {
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-muted);
+  text-decoration: none;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+  transition: color var(--motion-fast), border-color var(--motion-fast);
+}
+.result-tabs a:hover {
+  color: var(--color-primary);
+}
+.result-tabs a.active {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
 }
 .metric-grid {
   display: grid;
@@ -36,7 +52,8 @@ nav.result-tabs {
 .metric {
   padding: var(--space-5);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-soft);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -49,6 +66,7 @@ nav.result-tabs {
 .metric > strong {
   font-size: var(--text-xl);
   font-variant-numeric: tabular-nums;
+  line-height: 1.25;
 }
 .metric-group {
   border-top: 1px solid var(--color-border);
@@ -85,6 +103,10 @@ nav.result-tabs {
   margin: var(--space-5) 0;
   width: 100%;
   min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
 }
 .compact-chart {
   height: 240px;
@@ -102,8 +124,10 @@ h4 {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--color-text);
-  background: var(--color-bg);
-  border-left: 3px solid var(--color-border);
+  background: var(--color-surface-soft);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-primary);
+  border-radius: var(--radius-sm);
   padding: var(--space-4);
   font-size: var(--text-sm);
   max-height: 480px;
@@ -130,7 +154,8 @@ h4 {
   min-width: 0;
   padding: var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-soft);
 }
 .judge-card h4 {
   margin: 0;
@@ -148,6 +173,7 @@ h4 {
 }
 .selected-step {
   background: var(--color-primary-soft);
+  box-shadow: inset 3px 0 0 var(--color-primary);
 }
 .case-detail td:last-child {
   min-width: 220px;
@@ -157,6 +183,9 @@ h4 {
 }
 .report-case[open] {
   padding-bottom: var(--space-5);
+}
+.report-case > summary {
+  padding: var(--space-2) 0;
 }
 .report-step {
   padding: var(--space-3) 0;

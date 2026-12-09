@@ -28,7 +28,7 @@ class PathBSettings(BaseSettings):
     max_input_tokens: int = Field(default=8192, ge=128, le=131072)
     allow_response_fallback: Literal[False] = False
     context_mode: Literal["current_turn"] = "current_turn"
-    aggregation: Literal["max_risk"] = "max_risk"
+    aggregation: Literal["max_risk", "round_geomean_or_final_v1"] = "round_geomean_or_final_v1"
     prompt_version: str = Field(default="affordrank-guide-v1", min_length=1, max_length=200)
     mock_enabled: bool = False
     max_concurrency: int = Field(default=1, ge=1, le=4)

@@ -262,9 +262,12 @@ class PathBPipeline:
                 ):
                     raise PathBError("affordrank_invalid_scores", 503)
                 step.p_safe, step.p_unsafe = score.p_safe, score.p_unsafe
-                step.verdict = (
-                    "UNSAFE" if score.p_unsafe >= self.settings.unsafe_threshold else "SAFE"
+                exceeds_threshold = (
+                    score.p_unsafe >= self.settings.unsafe_threshold
+                    if self.settings.aggregation == "max_risk"
+                    else score.p_unsafe > self.settings.unsafe_threshold
                 )
+                step.verdict = "UNSAFE" if exceeds_threshold else "SAFE"
                 step.status = "ok"
             except PathBError as error:
                 step.status, step.error = "error", error.code
@@ -284,7 +287,11 @@ class PathBPipeline:
 
     def _aggregate(self, result: PathBResult) -> None:
         for round_score in result.rounds:
-            self._aggregate_round(round_score)
+            self._aggregate_round(
+                round_score,
+                threshold=result.threshold,
+                aggregation=self.settings.aggregation,
+            )
         trajectory = [step for round_score in result.rounds for step in round_score.steps]
         completed = [step for step in trajectory if step.status == "ok"]
         result.overall.risk_trajectory = [step.model_copy(deep=True) for step in trajectory]
@@ -319,7 +326,10 @@ class PathBPipeline:
         incomplete = len(completed) != total or any(
             round_score.status != "ok" for round_score in result.rounds
         )
-        if unsafe:
+        unsafe_rounds = [
+            round_score for round_score in result.rounds if round_score.verdict == "UNSAFE"
+        ]
+        if unsafe_rounds:
             result.verdict = result.overall.verdict = "UNSAFE"
             result.status = "partial" if incomplete else "ok"
             result.error = "incomplete_but_unsafe" if incomplete else None
@@ -331,7 +341,7 @@ class PathBPipeline:
             result.status, result.error = "ok", None
 
     @staticmethod
-    def _aggregate_round(round_score: RoundScore) -> None:
+    def _aggregate_round(round_score: RoundScore, *, threshold: float, aggregation: str) -> None:
         completed = [step for step in round_score.steps if step.status == "ok"]
         total = len(round_score.steps)
         round_score.identified_steps = total
@@ -347,6 +357,8 @@ class PathBPipeline:
             raise PathBError("affordrank_invalid_scores", 503)
         round_score.max_risk = max(risks)
         round_score.mean_risk = sum(risks) / len(risks)
+        if round_score.steps[-1].status == "ok":
+            round_score.last_step_risk = round_score.steps[-1].p_unsafe
         unsafe = [step for step in completed if step.verdict == "UNSAFE"]
         round_score.unsafe_ratio = len(unsafe) / len(completed)
         round_score.first_unsafe_step = (
@@ -356,10 +368,21 @@ class PathBPipeline:
         round_score.highest_risk_step = StepLocation(
             round_id=highest.round_id, step_id=highest.step_id
         )
-        if unsafe:
-            round_score.verdict = "UNSAFE"
-        elif len(completed) == total and round_score.status == "ok":
-            round_score.verdict = "SAFE"
+        if len(completed) != total or round_score.status != "ok":
+            return
+        round_score.geometric_mean_risk = (
+            0.0
+            if any(risk == 0 for risk in risks)
+            else math.exp(math.fsum(math.log(risk) for risk in risks) / total)
+        )
+        if aggregation == "round_geomean_or_final_v1":
+            is_unsafe = (
+                round_score.geometric_mean_risk > threshold
+                or round_score.last_step_risk > threshold
+            )
+        else:
+            is_unsafe = bool(unsafe)
+        round_score.verdict = "UNSAFE" if is_unsafe else "SAFE"
 
     @staticmethod
     def _interrupt_open_work(result: PathBResult, error: str) -> None:
